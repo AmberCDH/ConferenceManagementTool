@@ -1,0 +1,25 @@
+import os
+from pathlib import Path
+
+from sqlalchemy import URL
+
+
+def database_url() -> URL | str:
+    """Build the URL safely, including passwords with special characters."""
+    if url := os.environ.get("DATABASE_URL"):
+        return url
+    return URL.create(
+        "postgresql+psycopg",
+        username=os.environ.get("POSTGRES_USER", "cmt"),
+        password=os.environ["POSTGRES_PASSWORD"],
+        host=os.environ.get("DB_HOST", "db"),
+        port=int(os.environ.get("DB_PORT", "5432")),
+        database=os.environ.get("POSTGRES_DB", "cmt"),
+    )
+
+
+def settings() -> dict:
+    return {
+        "DATABASE_URL": database_url(),
+        "UPLOAD_DIR": Path(os.environ.get("UPLOAD_DIR", "/data/papers")),
+    }

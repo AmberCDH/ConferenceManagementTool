@@ -1,2 +1,105 @@
 # ConferenceManagementTool
-A Conference Management Tool (CMT) is used for managing academic conferences. It allows for organisers/chairs to set up and manage conferences, as well as for authors to submit papers for the conference and reviewers to review the submitted papers on e.g. correctness and relevance.
+
+A Conference Management Tool (CMT) is used for managing academic conferences. It allows organisers/chairs to manage conferences, authors to submit papers and reviewers to evaluate submissions.
+
+This repository currently contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. Conference workflows, authentication and AI are not implemented yet.
+
+## Start the project
+
+Install and start Docker Desktop with Docker Compose. No separate Node.js, Python or PostgreSQL installation is needed for the Docker workflow.
+
+From the repository root:
+
+```sh
+cp .env.example .env
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
+```
+
+Open **http://localhost:5173**. The start page should say that the application and database are connected. The first start downloads images and packages and can take a few minutes.
+
+```sh
+docker compose ps
+docker compose logs -f backend
+docker compose down
+```
+
+`down` stops the project and preserves the database and paper storage. Do not add `--volumes` unless you intend to delete that data.
+
+The frontend, pgAdmin and PostgreSQL ports are published only on your own computer. Requests to `/api` are forwarded by Vite to Flask. PostgreSQL and Flask are reachable within the Compose network. This setup uses development servers and is intended for local development, not public deployment.
+
+## Structure
+
+```text
+frontend/
+  src/                   React components, CSS and API calls
+  vite.config.ts         Development server and API proxy
+backend/
+  app/
+    __init__.py          Flask application factory
+    config.py            Environment-based settings
+    db.py                SQLAlchemy engine and shared model base
+    routes/              API routes grouped by feature
+    models/              Application database models
+  migrations/            Versioned database migrations
+  tests/                 Backend tests
+docs/
+  development.md         How to extend and maintain the project
+  database.md            Tables, relationships and schema tests
+compose.yaml             Local frontend, backend and database services
+.env.example             Example local settings
+```
+
+Frontend source edits and backend edits are picked up automatically. After changing dependencies or Dockerfiles, run `docker compose up --build -d` again. The frontend uses ordinary CSS; Tailwind can be added later.
+
+## Check the foundation
+
+```sh
+docker compose exec frontend npm run build
+docker compose exec backend pytest
+docker compose exec backend alembic upgrade head
+docker compose exec backend alembic check
+```
+
+The build includes TypeScript checking. Tests cover API availability, a database query, a database outage and JSON errors. Unit tests use an isolated in-memory SQLite connection; the running start page checks the real PostgreSQL connection.
+
+The current migration creates the five Task 2.1 application tables. See the [database documentation](docs/database.md) for the ERD mapping and PostgreSQL test command. Regular `pytest` runs skip the schema tests unless an isolated test database is configured.
+
+Public status endpoints:
+
+| Endpoint | Meaning |
+| --- | --- |
+| `GET /api/health` | Flask is running; no database query. |
+| `GET /api/ready` | Flask can query the database; returns 503 when unavailable. |
+
+## Configuration
+
+Copy `.env.example` to `.env`; keep `.env` out of Git. Its credentials are for local development only. `FRONTEND_PORT` can be changed if port 5173 is in use.
+
+Database connection settings are passed to Flask by Compose. `DB_HOST` is the Compose service name `db`. An optional `DATABASE_URL` override is supported by Flask and Alembic for testing or a future deployment; it is not needed for the standard Docker setup.
+
+PostgreSQL initializes its credentials when its data volume is first created. Editing `.env` does not change credentials in an existing database. Keep the values consistent with that database.
+
+`UPLOAD_DIR` is set to `/data/papers`, backed by a separate Docker volume. It is not served as public static content. Upload validation, authorized downloads and size limits belong to the future submission feature.
+
+## Team integration
+
+Keycloak and Ollama are intentionally absent and not required to start this project. See [development notes](docs/development.md) for where teammates can add authentication, AI and application features.
+
+Before adding confidential data, the team needs to implement the access controls described in the project requirements. This foundation exposes only status checks and contains no account or paper workflows.
+
+## Browse the database with pgAdmin
+
+```sh
+docker compose up -d pgadmin
+```
+
+Open **http://localhost:5050**. Log in with `PGADMIN_EMAIL` and `PGADMIN_PASSWORD` from your local `.env`. The example development login is `admin@example.com` / `cmt_pgadmin_local_only`.
+
+Expand **Servers → Local development → Conference Management Tool**. When asked for the database password, use `POSTGRES_PASSWORD` from `.env` (the example is `cmt_local_only`). This is separate from the pgAdmin login password.
+
+Your tables are under **Databases → cmt → Schemas → public → Tables**. Right-click a table and select **View/Edit Data → All Rows** to inspect its records. Newly created tables are empty until application data is added. The extra `alembic_version` table tracks schema migrations.
+
+The server connection is preconfigured in `infra/pgadmin/servers.json` without a stored password. If you change the database name or user, update this definition for new installations and the server properties in pgAdmin for an already initialized installation. The database host is `db`, not `localhost`, because pgAdmin runs in Docker.
+
+pgAdmin settings persist in their own volume. Changing `PGADMIN_PASSWORD` in `.env` does not reset an existing pgAdmin account password; the default email/password are used on first initialization. The provided credentials are only for local development. A local editor or desktop client can connect to PostgreSQL at `127.0.0.1:5433`. Use `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD` from `.env`. Containers connect to `db:5432`.

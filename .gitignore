@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Frontend and local development
+node_modules/
+.vite/
+*.tsbuildinfo
+.env.*
+!.env.example
+.DS_Store

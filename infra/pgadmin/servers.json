@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Conference Management Tool",
+      "Group": "Local development",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "cmt",
+      "Username": "cmt",
+      "SSLMode": "prefer"
+    }
+  }
+}
