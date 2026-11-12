@@ -4,6 +4,8 @@
 
 The browser calls relative `/api/...` URLs. Vite forwards these requests to Flask during development. Flask owns application rules and database access. A production deployment will need its own web server/API routing and HTTPS configuration; the Vite development proxy is not part of the production build.
 
+When Vite runs on the host, the proxy target defaults to `http://127.0.0.1:5000`. Compose sets `VITE_API_PROXY=http://backend:5000` for the frontend container. Override `VITE_API_PROXY` to use another backend address.
+
 Add code when a feature needs it. Start with a route and a model; extract business logic into a separate module when it becomes substantial. There is no need for a generic repository layer, a microservice per feature or placeholder modules for every future requirement.
 
 ## Follow the Conferences example
@@ -46,7 +48,7 @@ Keycloak owns authentication, roles, and permissions. Coordinate the application
 
 - **Authentication:** add settings in `app/config.py`, reusable API access checks in the backend, and login handling in the frontend. Centralized API calls are the place to attach the agreed credentials. Conference membership and ownership checks must still happen on the backend. No authentication or role implementation is included here.
 - **AI:** introduce a backend module for the Ollama connection and call it from an authorized API route. Keep addresses and model choices configurable, apply timeouts and keep ordinary workflows usable during an AI outage. The browser should not call Ollama directly. No AI dependencies, containers or routes are included here.
-- **Papers:** use `current_app.config["UPLOAD_DIR"]`. Validate uploads and check access on downloads before adding these routes. The storage volume already exists and is not exposed by a static server.
+- **Papers:** the submission API in `app/routes/papers.py` uses `current_app.config["UPLOAD_DIR"]`, validates PDF uploads and stores them under random names. Authentication, paper ownership checks and authorized downloads are still required before exposing it. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 
 ## Dependency updates

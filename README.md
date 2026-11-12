@@ -2,7 +2,7 @@
 
 A Conference Management Tool (CMT) is used for managing academic conferences. It allows organisers/chairs to manage conferences, authors to submit papers and reviewers to evaluate submissions.
 
-This repository currently contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. Conference workflows, authentication and AI are not implemented yet.
+This repository contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. The backend also implements the paper submission workflow: PDF upload, metadata extraction, submission and metadata updates. Conference workflows, authentication and AI are not implemented yet.
 
 ## Start the project
 
@@ -40,7 +40,10 @@ backend/
     config.py            Environment-based settings
     db.py                SQLAlchemy engine and shared model base
     routes/              API routes grouped by feature
-    models/              Application database models
+    controllers/         HTTP request handling for feature workflows
+    services/            Paper business logic and submission workflow
+    repositories/        Database persistence for feature models
+    models/              Application database models and request entities
   migrations/            Versioned database migrations
   tests/                 Backend tests
 docs/
@@ -61,9 +64,9 @@ docker compose exec backend alembic upgrade head
 docker compose exec backend alembic check
 ```
 
-The build includes TypeScript checking. Tests cover API availability, a database query, a database outage and JSON errors. Unit tests use an isolated in-memory SQLite connection; the running start page checks the real PostgreSQL connection.
+The build includes TypeScript checking. Tests cover API availability, a database query, a database outage, JSON errors and the paper submission workflow. Unit tests use isolated SQLite connections; the running start page checks the real PostgreSQL connection.
 
-The current migration creates the five Task 2.1 application tables. See the [database documentation](docs/database.md) for the ERD mapping and PostgreSQL test command. Regular `pytest` runs skip the schema tests unless an isolated test database is configured.
+The migrations create the five Task 2.1 application tables and add `Papers.authors` for the submission API. See the [database documentation](docs/database.md) for the ERD mapping and PostgreSQL test command. Regular `pytest` runs skip the schema tests unless an isolated test database is configured.
 
 Public status endpoints:
 
@@ -71,6 +74,18 @@ Public status endpoints:
 | --- | --- |
 | `GET /api/health` | Flask is running; no database query. |
 | `GET /api/ready` | Flask can query the database; returns 503 when unavailable. |
+
+Paper submission endpoints:
+
+| Endpoint | Meaning |
+| --- | --- |
+| `POST /api/papers/pdf` | Upload a PDF as multipart field `pdf`; returns a stored PDF reference. |
+| `POST /api/papers/extract-metadata` | Extract title, authors, abstract, summary and conclusion from an uploaded PDF. |
+| `POST /api/papers` | Submit a paper from the `CreatePaper` fields. |
+| `GET /api/papers/{id}` | Fetch a submitted paper. |
+| `PATCH /api/papers/{id}` | Update paper metadata. |
+
+See [paper submission API](docs/papers.md) for payloads, validation and the class-to-module mapping.
 
 ## Configuration
 
@@ -86,7 +101,7 @@ PostgreSQL initializes its credentials when its data volume is first created. Ed
 
 Keycloak and Ollama are intentionally absent and not required to start this project. See [development notes](docs/development.md) for where teammates can add authentication, AI and application features.
 
-Before adding confidential data, the team needs to implement the access controls described in the project requirements. This foundation exposes only status checks and contains no account or paper workflows.
+Before adding confidential data, the team needs to implement the access controls described in the project requirements. The paper API is not authenticated, does not verify paper ownership, and must not be exposed publicly in its current form.
 
 ## Browse the database with pgAdmin
 
