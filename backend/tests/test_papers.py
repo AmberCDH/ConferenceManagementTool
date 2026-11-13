@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from io import BytesIO
 
@@ -41,19 +42,38 @@ def client(app):
     return app.test_client()
 
 
-def _pdf_bytes() -> bytes:
+def _pdf_document(pages: list[list[str]], metadata: dict[str, str] | None = None) -> bytes:
     writer = PdfWriter()
-    writer.add_blank_page(width=612, height=792)
-    page = writer.pages[0]
-    font = DictionaryObject({
-        NameObject("/Type"): NameObject("/Font"),
-        NameObject("/Subtype"): NameObject("/Type1"),
-        NameObject("/BaseFont"): NameObject("/Helvetica"),
-    })
-    page[NameObject("/Resources")] = DictionaryObject({
-        NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)}),
-    })
-    lines = [
+    for lines in pages:
+        writer.add_blank_page(width=612, height=792)
+        page = writer.pages[-1]
+        font = DictionaryObject({
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        })
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)}),
+        })
+        operators = ["BT", "/F1 12 Tf", "72 720 Td", "14 TL"]
+        for index, line in enumerate(lines):
+            escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            if index:
+                operators.append("T*")
+            operators.append(f"({escaped}) Tj")
+        operators.append("ET")
+        stream = DecodedStreamObject()
+        stream.set_data("\n".join(operators).encode())
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    if metadata:
+        writer.add_metadata(metadata)
+    buffer = BytesIO()
+    writer.write(buffer)
+    return buffer.getvalue()
+
+
+def _pdf_bytes() -> bytes:
+    return _pdf_document([[
         "A Test Paper",
         "Jane Doe, John Roe",
         "Abstract",
@@ -62,21 +82,7 @@ def _pdf_bytes() -> bytes:
         "Body text here.",
         "Conclusion",
         "This is the conclusion of the paper.",
-    ]
-    operators = ["BT", "/F1 12 Tf", "72 720 Td", "14 TL"]
-    for index, line in enumerate(lines):
-        escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-        if index:
-            operators.append("T*")
-        operators.append(f"({escaped}) Tj")
-    operators.append("ET")
-    stream = DecodedStreamObject()
-    stream.set_data("\n".join(operators).encode())
-    page[NameObject("/Contents")] = writer._add_object(stream)
-    writer.add_metadata({"/Title": "A Test Paper", "/Author": "Jane Doe, John Roe"})
-    buffer = BytesIO()
-    writer.write(buffer)
-    return buffer.getvalue()
+    ]], {"/Title": "A Test Paper", "/Author": "Jane Doe, John Roe"})
 
 
 def _upload(client) -> tuple[str, bytes]:
@@ -225,3 +231,135 @@ def test_get_unknown_paper_returns_not_found(client):
     response = client.get("/api/papers/missing")
     assert response.status_code == 404
     assert response.json == {"error": "paper not found"}
+
+
+RTLO = "\u202e"
+MAX_PDF_BYTES = 10 * 1024 * 1024
+_LONG_LINE = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor"
+_LONG_PAGE_LINES = 430
+
+
+def _long_paper_bytes() -> bytes:
+    filler = [_LONG_LINE] * _LONG_PAGE_LINES
+    first_page = [
+        "A Long Paper",
+        "Jane Doe",
+        "Abstract",
+        "Abstract text " * 1_000,
+        "Introduction",
+        *filler,
+    ]
+    return _pdf_document([first_page, *([filler] * 11)])
+
+
+def _upload_bytes(client, data: bytes, filename: str):
+    return client.post(
+        "/api/papers/pdf",
+        data={"pdf": (BytesIO(data), filename)},
+        content_type="multipart/form-data",
+    )
+
+
+def test_upload_accepts_a_long_paper_and_caps_extracted_text(app, client):
+    data = _long_paper_bytes()
+    assert len(data) > 300_000
+    response = _upload_bytes(client, data, "long-paper.pdf")
+    assert response.status_code == 201
+    reference = response.json["pdf"]
+    assert (app.config["UPLOAD_DIR"] / reference).read_bytes() == data
+
+    metadata = client.post("/api/papers/extract-metadata", json={"pdf": reference})
+    assert metadata.status_code == 200
+    assert metadata.json["title"] == "A Long Paper"
+    assert metadata.json["authors"] == "Jane Doe"
+    assert len(metadata.json["abstract"]) == 8_000
+    assert metadata.json["summary"] is None
+    assert metadata.json["conclusion"] is None
+
+
+def test_upload_rejects_a_pdf_over_the_size_limit(app, client):
+    data = b"%PDF-1.4\n" + b"0" * MAX_PDF_BYTES
+    response = _upload_bytes(client, data, "huge.pdf")
+    assert response.status_code == 400
+    assert response.json == {"error": "the PDF must be at most 10 MB"}
+    assert not app.config["UPLOAD_DIR"].exists()
+
+
+def test_extract_ignores_pages_after_the_tenth(client):
+    pages = [[] for _ in range(10)] + [[
+        "A Late Paper",
+        "Abstract",
+        "Late abstract",
+        "Introduction",
+        "Body",
+    ]]
+    upload = _upload_bytes(client, _pdf_document(pages), "late.pdf")
+    assert upload.status_code == 201
+    metadata = client.post("/api/papers/extract-metadata", json={"pdf": upload.json["pdf"]})
+    assert metadata.status_code == 200
+    assert metadata.json == {
+        "title": None,
+        "authors": None,
+        "abstract": None,
+        "summary": None,
+        "conclusion": None,
+    }
+
+
+@pytest.mark.parametrize(("filename", "content"), [
+    ("paper.docx", b"PK\x03\x04\x14\x00\x06\x00docx"),
+    ("slides.pptx", b"PK\x03\x04\x14\x00\x06\x00pptx"),
+    ("notes.txt", b"plain text"),
+    ("metadata.json", b'{"title": "A Test Paper"}'),
+])
+def test_upload_rejects_office_and_plain_text_files(app, client, filename, content):
+    response = _upload_bytes(client, content, filename)
+    assert response.status_code == 400
+    assert response.json == {"error": "only PDF files are accepted"}
+    assert not app.config["UPLOAD_DIR"].exists()
+
+
+@pytest.mark.parametrize("filename", [f"paper{RTLO}fdp.exe", f"paper{RTLO}fdp.doc"], ids=["exe", "doc"])
+def test_upload_rejects_a_name_that_displays_as_pdf_without_a_pdf_extension(app, client, filename):
+    response = _upload_bytes(client, _pdf_bytes(), filename)
+    assert response.status_code == 400
+    assert response.json == {"error": "only PDF files are accepted"}
+    assert not app.config["UPLOAD_DIR"].exists()
+
+
+@pytest.mark.parametrize("filename", [f"paper{RTLO}fdp.pdf", "paper\u202d.pdf", "paper\u2066.pdf"])
+def test_upload_rejects_direction_control_characters_in_the_file_name(app, client, filename):
+    response = _upload_bytes(client, _pdf_bytes(), filename)
+    assert response.status_code == 400
+    assert response.json == {"error": "the file name contains direction control characters"}
+    assert not app.config["UPLOAD_DIR"].exists()
+
+
+def test_upload_accepts_a_non_ascii_file_name_without_direction_controls(app, client):
+    data = _pdf_bytes()
+    response = _upload_bytes(client, data, "\u05de\u05d0\u05de\u05e8.pdf")
+    assert response.status_code == 201
+    reference = response.json["pdf"]
+    assert re.fullmatch(r"[0-9a-f]{32}\.pdf", reference)
+    assert (app.config["UPLOAD_DIR"] / reference).read_bytes() == data
+
+
+@pytest.mark.parametrize("content", [
+    b"%PDF-1.7\nthis body is not a PDF",
+    (
+        b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n"
+    ),
+], ids=["garbage-body", "truncated"])
+def test_upload_keeps_a_corrupt_pdf_but_extract_rejects_it(client, content):
+    upload = _upload_bytes(client, content, "corrupt.pdf")
+    assert upload.status_code == 201
+    metadata = client.post("/api/papers/extract-metadata", json={"pdf": upload.json["pdf"]})
+    assert metadata.status_code == 400
+    assert metadata.json == {"error": "could not read the uploaded PDF"}
+
+
+def test_upload_rejects_an_empty_pdf(client):
+    response = _upload_bytes(client, b"", "empty.pdf")
+    assert response.status_code == 400
+    assert response.json == {"error": "the uploaded PDF is empty"}

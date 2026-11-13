@@ -12,6 +12,8 @@ The paper workflow follows the architecture diagram's layers:
 | `CreatePaper` | `backend/app/models/paper.py` |
 | `Paper` table | `backend/app/models/schema.py` |
 
+The facade delegates to three focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes and reference lookup; `pdf_metadata.py` owns the page and text limits plus the heading heuristics.
+
 ## Workflow
 
 1. Upload the PDF with `POST /api/papers/pdf`, multipart field `pdf`.
@@ -67,8 +69,10 @@ A submitted paper is returned as:
 ## Validation and storage
 
 - Uploads must have a `.pdf` filename, start with the `%PDF-` signature, and be at most 10 MB.
+- File names containing Unicode direction controls (for example U+202E, which Windows uses to display a `.exe` as `.pdf`) are rejected.
 - Stored files use random UUID names, restrictive permissions and are written atomically under `UPLOAD_DIR`. They are not served as static content.
 - Metadata extraction reads at most 10 pages and 200,000 characters. It uses PDF document metadata first, then heading-based section extraction.
+- A file with a valid signature but an unreadable body is stored and then rejected by metadata extraction with 400 `could not read the uploaded PDF`.
 - The API returns JSON errors with an `error` field. Invalid input returns 400, an unknown user returns 422, and an unknown paper returns 404.
 - No authentication or ownership check is implemented yet. Do not expose these endpoints publicly.
 
