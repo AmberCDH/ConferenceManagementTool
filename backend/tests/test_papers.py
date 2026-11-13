@@ -1,45 +1,20 @@
 import re
-from datetime import datetime
+import stat
+import subprocess
 from io import BytesIO
 
 import pytest
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
-from sqlalchemy import event
+from sqlalchemy import select
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session
 
-from app import create_app
-from app.db import Base
-from app.models import User
-
-
-@pytest.fixture
-def app(tmp_path):
-    application = create_app({
-        "TESTING": True,
-        "DATABASE_URL": f"sqlite+pysqlite:///{tmp_path / 'test.db'}",
-        "UPLOAD_DIR": tmp_path / "papers",
-    })
-    engine = application.extensions["db_engine"]
-
-    @event.listens_for(engine, "connect")
-    def enable_foreign_keys(connection, _):
-        connection.execute("PRAGMA foreign_keys = ON")
-
-    Base.metadata.create_all(engine)
-    now = datetime(2026, 1, 1)
-    with Session(engine) as session, session.begin():
-        session.add(User(
-            id="user-1", firstname="Test", lastname="User",
-            email="test@example.test", created_at=now, updated_at=now,
-        ))
-    yield application
-    engine.dispose()
-
-
-@pytest.fixture
-def client(app):
-    return app.test_client()
+from app.errors import ValidationError
+from app.models import Paper
+from app.services import pdf_sandbox
+from app.services.paper_service import PaperService
+from app.services.pdf_storage import PdfStorage
 
 
 def _pdf_document(pages: list[list[str]], metadata: dict[str, str] | None = None) -> bytes:
@@ -85,15 +60,33 @@ def _pdf_bytes() -> bytes:
     ]], {"/Title": "A Test Paper", "/Author": "Jane Doe, John Roe"})
 
 
-def _upload(client) -> tuple[str, bytes]:
-    data = _pdf_bytes()
-    response = client.post(
+def _upload_bytes(client, data: bytes, filename: str, user_id: str = "user-1"):
+    return client.post(
         "/api/papers/pdf",
-        data={"pdf": (BytesIO(data), "paper.pdf")},
+        data={"pdf": (BytesIO(data), filename), "userId": user_id},
         content_type="multipart/form-data",
     )
+
+def _upload(client, user_id: str = "user-1") -> tuple[str, bytes]:
+    data = _pdf_bytes()
+    response = _upload_bytes(client, data, "paper.pdf", user_id)
     assert response.status_code == 201
     return response.json["pdf"], data
+
+def _create_payload(pdf: str, user_id: str = "user-1", **overrides) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "userId": user_id,
+        "pdf": pdf,
+        "title": "Paper title",
+        "abstract": "Paper abstract",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _papers(app) -> list[Paper]:
+    with Session(app.extensions["db_engine"]) as session:
+        return list(session.scalars(select(Paper)))
 
 
 def test_paper_submission_flow(app, client):
@@ -101,7 +94,7 @@ def test_paper_submission_flow(app, client):
     assert pdf.endswith(".pdf")
     assert (app.config["UPLOAD_DIR"] / pdf).read_bytes() == data
 
-    metadata = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
+    metadata = client.post("/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"})
     assert metadata.status_code == 200
     assert metadata.json == {
         "title": "A Test Paper",
@@ -111,16 +104,12 @@ def test_paper_submission_flow(app, client):
         "conclusion": "This is the conclusion of the paper.",
     }
 
-    response = client.post("/api/papers", json={
-        "userId": "user-1",
-        "pdf": pdf,
-        "title": metadata.json["title"],
-        "abstract": metadata.json["abstract"],
-        "summary": "A short summary.",
-        "conclusion": metadata.json["conclusion"],
-        "authors": metadata.json["authors"],
-        "desicion": "pending",
-    })
+    response = client.post("/api/papers", json=_create_payload(
+        pdf,
+        summary="A short summary.",
+        conclusion=metadata.json["conclusion"],
+        authors=metadata.json["authors"],
+    ))
     assert response.status_code == 201
     paper = response.json
     assert paper["userId"] == "user-1"
@@ -135,13 +124,10 @@ def test_paper_submission_flow(app, client):
     assert response.status_code == 200
     assert response.json == paper
 
-    response = client.patch(f"/api/papers/{paper['id']}", json={
-        "title": "Updated title",
-        "desicion": "accepted",
-    })
+    response = client.patch(f"/api/papers/{paper['id']}", json={"title": "Updated title"})
     assert response.status_code == 200
     assert response.json["title"] == "Updated title"
-    assert response.json["desicion"] == "accepted"
+    assert response.json["desicion"] == "pending"
     assert response.json["abstract"] == paper["abstract"]
     assert response.json["createdAt"] == paper["createdAt"]
 
@@ -149,57 +135,85 @@ def test_paper_submission_flow(app, client):
 
 
 def test_upload_rejects_a_file_that_is_not_pdf(app, client):
-    response = client.post(
-        "/api/papers/pdf",
-        data={"pdf": (BytesIO(b"not a pdf"), "paper.pdf")},
-        content_type="multipart/form-data",
-    )
+    response = _upload_bytes(client, b"not a pdf", "paper.pdf")
     assert response.status_code == 400
     assert response.json == {"error": "the uploaded file is not a valid PDF"}
-    assert not (app.config["UPLOAD_DIR"]).exists()
+    assert not app.config["UPLOAD_DIR"].exists()
 
 
 def test_upload_requires_a_pdf_extension(client):
-    response = client.post(
-        "/api/papers/pdf",
-        data={"pdf": (BytesIO(_pdf_bytes()), "paper.txt")},
-        content_type="multipart/form-data",
-    )
+    response = _upload_bytes(client, _pdf_bytes(), "paper.txt")
     assert response.status_code == 400
     assert response.json == {"error": "only PDF files are accepted"}
 
 
+def test_upload_requires_an_uploader(app, client):
+    response = client.post(
+        "/api/papers/pdf",
+        data={"pdf": (BytesIO(_pdf_bytes()), "paper.pdf")},
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert response.json == {"error": "userId is required"}
+    assert not app.config["UPLOAD_DIR"].exists()
+
+
+def test_upload_rejects_direction_controls_in_the_uploader(app, client):
+    response = _upload_bytes(client, _pdf_bytes(), "paper.pdf", user_id="user\u202e1")
+    assert response.status_code == 400
+    assert response.json == {"error": "userId contains unsupported characters"}
+    assert not app.config["UPLOAD_DIR"].exists()
+
+
 def test_extract_rejects_unknown_or_unsafe_pdf_reference(client):
-    response = client.post("/api/papers/extract-metadata", json={"pdf": "../secret.pdf"})
+    response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": "../secret.pdf", "userId": "user-1"},
+    )
     assert response.status_code == 400
     assert response.json == {"error": "pdf must be a reference returned by the upload endpoint"}
 
-    response = client.post("/api/papers/extract-metadata", json={"pdf": "0" * 32 + ".pdf"})
+    response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": "0" * 32 + ".pdf", "userId": "user-1"},
+    )
+    assert response.status_code == 400
+    assert response.json == {"error": "the uploaded PDF was not found"}
+
+
+def test_extract_requires_the_uploader_id(client):
+    pdf, _ = _upload(client)
+    response = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
+    assert response.status_code == 400
+    assert response.json == {"error": "userId is required"}
+
+
+def test_extract_requires_the_uploader(client):
+    pdf, _ = _upload(client, user_id="user-1")
+    response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-2"},
+    )
     assert response.status_code == 400
     assert response.json == {"error": "the uploaded PDF was not found"}
 
 
 def test_submit_requires_an_uploaded_pdf(client):
-    response = client.post("/api/papers", json={
-        "userId": "user-1",
-        "pdf": "0" * 32 + ".pdf",
-        "title": "Title",
-        "abstract": "Abstract",
-    })
+    response = client.post("/api/papers", json=_create_payload("0" * 32 + ".pdf"))
     assert response.status_code == 400
     assert response.json == {"error": "the uploaded PDF was not found"}
 
 
+def test_submit_requires_the_uploader(app, client):
+    pdf, _ = _upload(client, user_id="user-1")
+    response = client.post("/api/papers", json=_create_payload(pdf, user_id="user-2"))
+    assert response.status_code == 400
+    assert response.json == {"error": "the uploaded PDF was not found"}
+    assert _papers(app) == []
+
+
 def test_submit_rejects_unknown_user(client):
-    pdf, _ = _upload(client)
-    response = client.post("/api/papers", json={
-        "userId": "missing-user",
-        "pdf": pdf,
-        "title": "Title",
-        "abstract": "Abstract",
-    })
+    pdf, _ = _upload(client, user_id="missing-user")
+    response = client.post("/api/papers", json=_create_payload(pdf, user_id="missing-user"))
     assert response.status_code == 422
-    assert response.json == {"error": "userId must reference an existing user"}
+    assert response.json == {"error": "the request could not be processed"}
 
 
 @pytest.mark.parametrize("payload", [
@@ -207,10 +221,70 @@ def test_submit_rejects_unknown_user(client):
     {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract"},
     {"userId": "user-1", "pdf": "0" * 32 + ".pdf", "title": "", "abstract": "Abstract"},
     {"userId": "user-1", "pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "decision": "accepted"},
+    {"userId": "user-1", "pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "desicion": "accepted"},
 ])
 def test_submit_validates_the_request_entity(client, payload):
     response = client.post("/api/papers", json=payload)
     assert response.status_code == 400
+
+
+def test_client_cannot_set_the_decision(client):
+    pdf, _ = _upload(client)
+    response = client.post("/api/papers", json=_create_payload(pdf, desicion="accepted"))
+    assert response.status_code == 400
+    assert response.json == {"error": "unknown field(s): desicion"}
+
+    response = client.patch("/api/papers/missing", json={"desicion": "accepted"})
+    assert response.status_code == 400
+    assert response.json == {"error": "unknown field(s): desicion"}
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("title", "Paper\x00Title"),
+    ("title", "Paper\u202eTitle"),
+    ("authors", "Jane\nDoe"),
+    ("abstract", "Text\x07"),
+])
+def test_submit_rejects_control_characters_in_metadata(client, field, value):
+    pdf, _ = _upload(client)
+    response = client.post("/api/papers", json=_create_payload(pdf, **{field: value}))
+    assert response.status_code == 400
+    assert response.json == {"error": f"{field} contains unsupported characters"}
+
+
+def test_submit_accepts_newlines_in_the_abstract(client):
+    pdf, _ = _upload(client)
+    response = client.post("/api/papers", json=_create_payload(pdf, abstract="Line one.\nLine two."))
+    assert response.status_code == 201
+    assert response.json["abstract"] == "Line one.\nLine two."
+
+
+def test_submission_does_not_echo_database_details(client, monkeypatch):
+    pdf, _ = _upload(client)
+
+    def explode(self, create):
+        raise DataError(
+            "SELECT * FROM Papers WHERE token = 'secret-token'",
+            {"token": "secret-token"},
+            RuntimeError("driver detail"),
+        )
+
+    monkeypatch.setattr(PaperService, "create_paper", explode)
+    response = client.post("/api/papers", json=_create_payload(pdf))
+    assert response.status_code == 400
+    assert response.json == {"error": "the request contains invalid data"}
+    assert "secret-token" not in response.get_data(as_text=True)
+    assert "driver detail" not in response.get_data(as_text=True)
+
+
+def test_unknown_field_error_is_bounded(client):
+    payload = {f"field-{index}-{'x' * 100}": "value" for index in range(500)}
+    response = client.post("/api/papers", json=payload)
+    assert response.status_code == 400
+    message = response.json["error"]
+    assert message.startswith("unknown field(s): ")
+    assert "and 497 more" in message
+    assert len(message) < 200
 
 
 def test_update_validates_fields_and_requires_a_paper(client):
@@ -252,14 +326,6 @@ def _long_paper_bytes() -> bytes:
     return _pdf_document([first_page, *([filler] * 11)])
 
 
-def _upload_bytes(client, data: bytes, filename: str):
-    return client.post(
-        "/api/papers/pdf",
-        data={"pdf": (BytesIO(data), filename)},
-        content_type="multipart/form-data",
-    )
-
-
 def test_upload_accepts_a_long_paper_and_caps_extracted_text(app, client):
     data = _long_paper_bytes()
     assert len(data) > 300_000
@@ -268,7 +334,9 @@ def test_upload_accepts_a_long_paper_and_caps_extracted_text(app, client):
     reference = response.json["pdf"]
     assert (app.config["UPLOAD_DIR"] / reference).read_bytes() == data
 
-    metadata = client.post("/api/papers/extract-metadata", json={"pdf": reference})
+    metadata = client.post(
+        "/api/papers/extract-metadata", json={"pdf": reference, "userId": "user-1"},
+    )
     assert metadata.status_code == 200
     assert metadata.json["title"] == "A Long Paper"
     assert metadata.json["authors"] == "Jane Doe"
@@ -295,7 +363,10 @@ def test_extract_ignores_pages_after_the_tenth(client):
     ]]
     upload = _upload_bytes(client, _pdf_document(pages), "late.pdf")
     assert upload.status_code == 201
-    metadata = client.post("/api/papers/extract-metadata", json={"pdf": upload.json["pdf"]})
+    metadata = client.post(
+        "/api/papers/extract-metadata",
+        json={"pdf": upload.json["pdf"], "userId": "user-1"},
+    )
     assert metadata.status_code == 200
     assert metadata.json == {
         "title": None,
@@ -304,6 +375,48 @@ def test_extract_ignores_pages_after_the_tenth(client):
         "summary": None,
         "conclusion": None,
     }
+
+
+def test_extract_rejects_a_pdf_with_too_many_pages(client):
+    upload = _upload_bytes(client, _pdf_document([[] for _ in range(101)]), "huge.pdf")
+    assert upload.status_code == 201
+    metadata = client.post(
+        "/api/papers/extract-metadata",
+        json={"pdf": upload.json["pdf"], "userId": "user-1"},
+    )
+    assert metadata.status_code == 400
+    assert metadata.json == {"error": "the PDF has too many pages"}
+
+
+def test_extract_reports_a_worker_failure_without_leaking_details(client, monkeypatch):
+    pdf, _ = _upload(client)
+
+    def failed_worker(path):
+        return subprocess.CompletedProcess(
+            args=[], returncode=1, stdout="", stderr="Traceback: secret internals",
+        )
+
+    monkeypatch.setattr(pdf_sandbox, "_run_worker", failed_worker)
+    response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"},
+    )
+    assert response.status_code == 400
+    assert response.json == {"error": "could not read the uploaded PDF"}
+    assert "secret internals" not in response.get_data(as_text=True)
+
+
+def test_extract_reports_a_worker_timeout_without_leaking_details(client, monkeypatch):
+    pdf, _ = _upload(client)
+
+    def timed_out(path):
+        raise subprocess.TimeoutExpired(cmd="worker", timeout=10)
+
+    monkeypatch.setattr(pdf_sandbox, "_run_worker", timed_out)
+    response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"},
+    )
+    assert response.status_code == 400
+    assert response.json == {"error": "could not read the uploaded PDF"}
 
 
 @pytest.mark.parametrize(("filename", "content"), [
@@ -354,7 +467,10 @@ def test_upload_accepts_a_non_ascii_file_name_without_direction_controls(app, cl
 def test_upload_keeps_a_corrupt_pdf_but_extract_rejects_it(client, content):
     upload = _upload_bytes(client, content, "corrupt.pdf")
     assert upload.status_code == 201
-    metadata = client.post("/api/papers/extract-metadata", json={"pdf": upload.json["pdf"]})
+    metadata = client.post(
+        "/api/papers/extract-metadata",
+        json={"pdf": upload.json["pdf"], "userId": "user-1"},
+    )
     assert metadata.status_code == 400
     assert metadata.json == {"error": "could not read the uploaded PDF"}
 
@@ -363,3 +479,27 @@ def test_upload_rejects_an_empty_pdf(client):
     response = _upload_bytes(client, b"", "empty.pdf")
     assert response.status_code == 400
     assert response.json == {"error": "the uploaded PDF is empty"}
+
+
+def test_uploaded_files_are_private(app, client):
+    pdf, _ = _upload(client)
+    directory = app.config["UPLOAD_DIR"]
+    assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+    assert stat.S_IMODE((directory / pdf).stat().st_mode) == 0o600
+    assert stat.S_IMODE((directory / f"{pdf}.owner").stat().st_mode) == 0o600
+
+
+def test_upload_directory_is_restricted_even_when_it_already_exists(app, client):
+    directory = app.config["UPLOAD_DIR"]
+    directory.mkdir(parents=True, mode=0o755)
+    directory.chmod(0o755)
+    _upload(client)
+    assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+
+
+def test_authorized_readers_can_look_up_files_without_the_uploader_check(app, client):
+    pdf, data = _upload(client, user_id="user-1")
+    storage = PdfStorage(app.config["UPLOAD_DIR"])
+    assert storage.path(pdf).read_bytes() == data
+    with pytest.raises(ValidationError):
+        storage.owned_path(pdf, "user-2")

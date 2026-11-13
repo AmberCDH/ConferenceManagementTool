@@ -22,24 +22,29 @@ def _controller() -> PaperController:
 
 @bp.post("/pdf")
 def upload_pdf():
-    return _controller().upload_pdf(request.files.get("pdf"))
+    # TODO(auth): take the uploader from the session instead of the multipart form.
+    return _controller().upload_pdf(request.files.get("pdf"), request.form.get("userId"))
 
 
 @bp.post("/extract-metadata")
 def extract_metadata():
+    # TODO(auth): take the requester from the session and allow assigned reviewers.
     return _controller().extract_metadata(request.get_json(silent=True))
 
 
 @bp.post("")
 def submit_paper():
+    # TODO(auth): set CreatePaper.userId from the session, never from the body.
     return _controller().submit_paper(request.get_json(silent=True))
 
 
 @bp.get("/<paper_id>")
 def get_paper(paper_id: str):
+    # TODO(auth): allow the author and assigned reviewers only.
     return _controller().get_paper(paper_id)
 
 
 @bp.patch("/<paper_id>")
 def update_metadata(paper_id: str):
+    # TODO(auth): require the session user to equal paper.userId before editing.
     return _controller().update_metadata(paper_id, request.get_json(silent=True))

@@ -5,8 +5,10 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from app.models.paper import PaperMetadata, PaperValidationError
+from app.errors import ValidationError
+from app.models.paper import PaperMetadata
 
+_MAX_DOCUMENT_PAGES = 100
 _MAX_PAGES = 10
 _MAX_TEXT = 200_000
 _MAX_SECTION = 8_000
@@ -14,20 +16,22 @@ _SECTION_END = r"\b(?:keywords?|introduction)\b"
 _CONCLUSION_END = r"\b(?:references|bibliography|acknowledg(?:e)?ments?|appendix)\b"
 
 
-def extract_metadata(path: Path) -> PaperMetadata:
-    """Read the stored file and return bounded metadata or raise PaperValidationError."""
+def read_metadata(path: Path) -> PaperMetadata:
+    """Read a stored PDF and return bounded metadata or raise ValidationError."""
     try:
-        return _extract(path)
-    except PaperValidationError:
+        return _read_metadata(path)
+    except ValidationError:
         raise
     except Exception as error:
-        raise PaperValidationError("could not read the uploaded PDF") from error
+        raise ValidationError("could not read the uploaded PDF") from error
 
 
-def _extract(path: Path) -> PaperMetadata:
+def _read_metadata(path: Path) -> PaperMetadata:
     reader = PdfReader(str(path), strict=False)
     if reader.is_encrypted:
-        raise PaperValidationError("encrypted PDFs are not supported")
+        raise ValidationError("encrypted PDFs are not supported")
+    if len(reader.pages) > _MAX_DOCUMENT_PAGES:
+        raise ValidationError("the PDF has too many pages")
 
     info = reader.metadata
     title = _clean(getattr(info, "title", None), 255)

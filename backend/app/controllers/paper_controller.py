@@ -1,85 +1,63 @@
 """HTTP adaptation for paper workflows, mirroring paperController in the diagram."""
 
 from flask import current_app
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from werkzeug.datastructures import FileStorage
 
-from app.models.paper import CreatePaper, PaperValidationError, parse_update_payload
+from app.errors import NotFound, ServerError, ValidationError
+from app.models.paper import (
+    CreatePaper,
+    allowed_fields,
+    parse_update_payload,
+    parse_user_id,
+)
 from app.models.schema import Paper
 from app.services.submission_facade import SubmissionFacade
+
+EXTRACT_FIELDS = frozenset({"pdf", "userId"})
 
 
 class PaperController:
     def __init__(self, facade: SubmissionFacade):
         self.facade = facade
 
-    def upload_pdf(self, upload: FileStorage | None):
+    def upload_pdf(self, upload: FileStorage | None, user_id: object):
         if upload is None:
-            return {"error": "pdf file is required"}, 400
+            raise ValidationError("pdf file is required")
         try:
-            reference = self.facade.process_pdf(upload)
-        except ValueError as error:
-            return {"error": str(error)}, 400
+            reference = self.facade.process_pdf(upload, parse_user_id(user_id))
         except OSError:
             current_app.logger.exception("Could not store an uploaded paper")
-            return {"error": "could not store the PDF"}, 500
+            raise ServerError("could not store the PDF") from None
         return {"pdf": reference}, 201
 
     def extract_metadata(self, payload: object):
-        try:
-            reference = _pdf_reference(payload)
-            metadata = self.facade.extract_metadata(reference)
-        except ValueError as error:
-            return {"error": str(error)}, 400
+        reference, user_id = _upload_reference(payload)
+        metadata = self.facade.extract_metadata(reference, user_id)
         return metadata.to_dict(), 200
 
     def submit_paper(self, payload: object):
-        try:
-            create = CreatePaper.from_payload(payload)
-            paper = self.facade.submit(create)
-        except ValueError as error:
-            return {"error": str(error)}, 400
-        except IntegrityError:
-            return {"error": "userId must reference an existing user"}, 422
-        except SQLAlchemyError:
-            current_app.logger.warning("Paper submission failed: database unavailable")
-            return {"error": "database unavailable"}, 503
+        paper = self.facade.submit(CreatePaper.from_payload(payload))
         return _paper_to_dict(paper), 201
 
     def get_paper(self, paper_id: str):
-        try:
-            paper = self.facade.find_paper(paper_id)
-        except SQLAlchemyError:
-            current_app.logger.warning("Paper lookup failed: database unavailable")
-            return {"error": "database unavailable"}, 503
+        paper = self.facade.find_paper(paper_id)
         if paper is None:
-            return {"error": "paper not found"}, 404
+            raise NotFound("paper not found")
         return _paper_to_dict(paper), 200
 
     def update_metadata(self, paper_id: str, payload: object):
-        try:
-            changes = parse_update_payload(payload)
-            paper = self.facade.update_metadata(paper_id, changes)
-        except ValueError as error:
-            return {"error": str(error)}, 400
-        except SQLAlchemyError:
-            current_app.logger.warning("Paper update failed: database unavailable")
-            return {"error": "database unavailable"}, 503
+        paper = self.facade.update_metadata(paper_id, parse_update_payload(payload))
         if paper is None:
-            return {"error": "paper not found"}, 404
+            raise NotFound("paper not found")
         return _paper_to_dict(paper), 200
 
 
-def _pdf_reference(payload: object) -> str:
-    if not isinstance(payload, dict):
-        raise PaperValidationError("request body must be a JSON object")
-    unknown = sorted(set(payload) - {"pdf"})
-    if unknown:
-        raise PaperValidationError(f"unknown field(s): {', '.join(unknown)}")
-    reference = payload.get("pdf")
+def _upload_reference(payload: object) -> tuple[str, str]:
+    fields = allowed_fields(payload, EXTRACT_FIELDS)
+    reference = fields.get("pdf")
     if not isinstance(reference, str) or not reference.strip():
-        raise PaperValidationError("pdf is required")
-    return reference.strip()
+        raise ValidationError("pdf is required")
+    return reference.strip(), parse_user_id(fields.get("userId"))
 
 
 def _paper_to_dict(paper: Paper) -> dict[str, object]:

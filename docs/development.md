@@ -16,6 +16,22 @@ Add code when a feature needs it. Start with a route and a model; extract busine
 
 Open <http://localhost:5173/#conferences> to see the example. Open <http://localhost:5173/api/conferences> to inspect the response directly. The sample data lives in the route. Add access checks before returning real conference records.
 
+## Errors
+
+Raise exceptions instead of building error tuples in controllers. `app/errors.py` defines `ApiError` with the subclasses `ValidationError` (400), `NotFound` (404), `UnprocessableEntity` (422), `ServerError` (500) and `ServiceUnavailable` (503), plus the `ErrorHandler` class that the app factory instantiates once. `ErrorHandler` owns the JSON contract:
+
+| Exception | Response |
+| --- | --- |
+| `ApiError` subclass | its message and status |
+| `IntegrityError` | 422 `the request could not be processed` |
+| `DataError` | 400 `the request contains invalid data` |
+| `SQLAlchemyError` | 503 `database unavailable` |
+| `HTTPException` | its status with `{"error": error.name}` |
+
+Request and file validation raise `ValidationError` (`models/paper.py`, `pdf_upload.py`, `pdf_storage.py`, `pdf_metadata.py`). Because it subclasses `ApiError`, one handler rule covers it — a new error needs only a class with its `status_code`, never a new handler or a new tuple in a controller.
+
+Database exceptions are logged by the handler and answered with fixed messages. `str(database_error)` never reaches a response because SQLAlchemy text contains the statement and its parameters. A controller catches `OSError` only when it owns the failing operation, such as writing an upload, and raises `ServerError`.
+
 ## Add a model and database migration
 
 1. Create a model in `backend/app/models/` inheriting from `app.db.Base`.

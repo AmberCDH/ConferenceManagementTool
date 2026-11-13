@@ -4,8 +4,6 @@ from flask import Flask
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
-from app.models.paper import PaperValidationError
-
 DATABASE_UNAVAILABLE = "database unavailable"
 INVALID_DATA = "the request contains invalid data"
 REQUEST_REJECTED = "the request could not be processed"
@@ -21,7 +19,7 @@ class ApiError(Exception):
         self.message = message
 
 
-class BadRequest(ApiError):
+class ValidationError(ApiError):
     status_code = 400
 
 
@@ -47,7 +45,6 @@ class ErrorHandler:
     def __init__(self, app: Flask):
         self.app = app
         app.register_error_handler(ApiError, self._api_error)
-        app.register_error_handler(PaperValidationError, self._validation_error)
         app.register_error_handler(IntegrityError, self._integrity_error)
         app.register_error_handler(DataError, self._data_error)
         app.register_error_handler(SQLAlchemyError, self._database_error)
@@ -55,9 +52,6 @@ class ErrorHandler:
 
     def _api_error(self, error: ApiError):
         return {"error": error.message}, error.status_code
-
-    def _validation_error(self, error: PaperValidationError):
-        return {"error": str(error)}, 400
 
     def _integrity_error(self, error: IntegrityError):
         self.app.logger.warning("Request violated a database constraint")
