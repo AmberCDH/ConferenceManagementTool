@@ -26,7 +26,16 @@ docker compose down
 
 `down` stops the project and preserves the database and paper storage. Do not add `--volumes` unless you intend to delete that data.
 
-The frontend, pgAdmin and PostgreSQL ports are published only on your own computer. Requests to `/api` are forwarded by Vite to Flask. PostgreSQL and Flask are reachable within the Compose network. This setup uses development servers and is intended for local development, not public deployment.
+The frontend, Flask, pgAdmin and PostgreSQL ports are published only on your own computer. Requests to `/api` are forwarded by Vite to Flask. Flask is published on `127.0.0.1:5000` so a frontend started on the host can reach the Compose backend. This setup uses development servers and is intended for local development, not public deployment.
+
+To run only the frontend on the host, leave the Compose backend running and stop the Compose frontend first; both use port 5173:
+
+```sh
+docker compose stop frontend
+cd frontend
+npm ci
+npm run dev
+```
 
 ## Structure
 
@@ -89,7 +98,7 @@ See [paper submission API](docs/papers.md) for payloads, validation and the clas
 
 ## Configuration
 
-Copy `.env.example` to `.env`; keep `.env` out of Git. Its credentials are for local development only. `FRONTEND_PORT` can be changed if port 5173 is in use.
+Copy `.env.example` to `.env`; keep `.env` out of Git. Its credentials are for local development only. `FRONTEND_PORT` and `BACKEND_PORT` select the host ports for Vite and Flask; change them if 5173 or 5000 is already in use.
 
 Database connection settings are passed to Flask by Compose. `DB_HOST` is the Compose service name `db`. An optional `DATABASE_URL` override is supported by Flask and Alembic for testing or a future deployment; it is not needed for the standard Docker setup.
 

@@ -75,7 +75,8 @@ Rebuild the backend image afterwards. Both lock files belong in Git. The backend
 ## Troubleshooting
 
 - Docker connection error: start Docker Desktop.
-- Port already in use: change `FRONTEND_PORT` in `.env` and run `docker compose up -d`.
+- Port 5173 already in use: a host `npm run dev` or a previous Compose frontend owns it. Stop that process, or change `FRONTEND_PORT` in `.env` and run `docker compose up -d`.
+- `ECONNREFUSED 127.0.0.1:5000` from the host Vite: the Compose backend is not running (or `BACKEND_PORT` was changed). Check `docker compose ps backend` and that `127.0.0.1:5000` is published.
 - Start page reports a connection problem: inspect `docker compose ps` and `docker compose logs backend db`, then click **Check again**.
 - Dependency changes do not appear: rebuild the affected service with `docker compose up --build -d`.
 - For database access without publishing a database port: `docker compose exec db psql -U cmt -d cmt` (adjust names if you changed `.env`).
