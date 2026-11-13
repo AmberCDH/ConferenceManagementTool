@@ -5,6 +5,7 @@ from app.config import settings
 from app.db import init_db
 from app.routes.conferences import bp as conferences_bp
 from app.routes.health import bp as health_bp
+from app.routes.me import bp as me_bp
 
 
 def create_app(test_config=None):
@@ -13,6 +14,7 @@ def create_app(test_config=None):
     init_db(app)
     app.register_blueprint(health_bp)
     app.register_blueprint(conferences_bp)
+    app.register_blueprint(me_bp)
 
     @app.errorhandler(HTTPException)
     def http_error(error):
