@@ -46,48 +46,6 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
 .feature-plan { margin-top: 32px; padding: 24px 28px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
 .feature-plan ul { margin-bottom: 0; padding-left: 20px; color: var(--muted); }
 .feature-plan li + li { margin-top: 8px; }
-.conference-form { display: grid; gap: 14px; margin-top: 14px; }
-.conference-form label { display: grid; gap: 4px; font-weight: 650; }
-.conference-form input, .conference-form textarea {
-  min-width: 0;
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid #8e9c90;
-  border-radius: 8px;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 400;
-}
-.conference-form textarea { resize: vertical; }
-.conference-form [aria-invalid='true'] { border-color: #ad4941; }
-.conference-deadlines {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  margin: 0;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.conference-deadlines legend { font-weight: 650; }
-.conference-deadlines > p { color: var(--muted); font-size: .9rem; }
-.conference-submit {
-  justify-self: start;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 8px;
-  color: white;
-  background: var(--forest);
-  font: inherit;
-  font-weight: 650;
-  cursor: pointer;
-}
-.conference-submit:disabled { opacity: .65; cursor: wait; }
-.field-error { color: #a1362d; font-size: .9rem; }
-.conference-details { display: grid; gap: 4px; margin-block: 8px; overflow-wrap: anywhere; }
-.conference-details h3 { color: var(--ink); }
-.conference-description { white-space: pre-wrap; }
-.conference-list > li + li { margin-top: 14px; }
 .site-footer { display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; }
 .connection { display: inline-flex; align-items: center; gap: 8px; }
 .connection::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #92988f; }

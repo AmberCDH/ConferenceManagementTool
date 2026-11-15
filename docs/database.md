@@ -9,16 +9,12 @@ Each table has a `varchar(255)` primary key called `ID` and two timestamp column
 | Table | Other columns |
 | --- | --- |
 | `Users` | `firstname`, `lastname`, `email` |
-| `Conference` | `userId` → `Users.ID`, `SubmissionId` → `Submission.ID`, `deadline`, `website`, `title`, `description`, `reviewDeadline` |
+| `Conference` | `userId` → `Users.ID`, `SubmissionId` → `Submission.ID`, `deadline`, `website`, `title`, `description` |
 | `Submission` | `userId` → `Users.ID`, `paperId` → `Papers.ID` |
 | `Papers` | `userId` → `Users.ID`, `pdf`, `title`, `abstract`, `summary`, `conclusion`, `desicion` |
 | `Feedback` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `score`, `commentary` |
 
 SQL names preserve the ERD's spelling and case, including `Papers.desicion`. The Python model exposes that column as `Paper.decision`. Quote names containing uppercase letters when writing SQL, for example `SELECT "ID" FROM "Users";`.
-
-Conference deadlines are stored as UTC timestamps. `deadline` is the submission deadline. The US-05 migration adds `reviewDeadline`, which is required when creating a conference and may be null on older rows. When present, it must be later than `deadline`.
-
-`Conference.userId` is nullable during the login-free phase. Assign owners to anonymous conferences before downgrading revision `0004_allow_unowned_conferences`.
 
 PostgreSQL uses unbounded `varchar` for the diagram's `varchar(max)` and `text` for `mediumtext`. `Feedback.score` is an integer.
 

@@ -6,17 +6,13 @@ The browser calls relative `/api/...` URLs. Vite forwards these requests to Flas
 
 Add code when a feature needs it. Start with a route and a model; extract business logic into a separate module when it becomes substantial. There is no need for a generic repository layer, a microservice per feature or placeholder modules for every future requirement.
 
-## Conference creation and discovery
+## Follow the Conferences example
 
-1. [The Flask route](../backend/app/routes/conferences.py) lists saved conferences with `GET /api/conferences` and creates them with `POST /api/conferences`. The POST body has `name`, `description`, `submissionDeadline` and `reviewDeadline`. Send ISO 8601 timestamps with a UTC offset or `Z`.
+1. [The Flask route](../backend/app/routes/conferences.py) handles `GET /api/conferences` and returns a sample conference as JSON. Other controllers go in `backend/app/routes/`, one file per feature to start.
 2. [The app factory](../backend/app/__init__.py) registers the Flask blueprint so the URL works.
 3. [The React component](../frontend/src/features/conferences/ConferenceList.tsx) requests the route and renders the result. Keep components and requests for a feature in its `frontend/src/features/` folder.
 
-Conference creation and discovery currently work without login. The `TODO(auth)` markers in the conference routes and [conferenceApi.ts](../frontend/src/features/conferences/conferenceApi.ts) show where to wire in the shared token verifier and authenticated requests. The verifier should populate Flask's `g.claims`. The creation check expects `chair` in `realm_access.roles` when a verified identity is present.
-
-Anonymous conferences are saved with a null `userId`. With a verified Chair, `sub` becomes the owner. On first creation, the API can initialize a missing application profile from the verified `given_name`, `family_name`, and `email` claims in the same transaction.
-
-The Submissions page reads the selected conference from `#submissions?conference=<id>`. The paper submission feature can use this ID when it connects its upload form.
+Open <http://localhost:5173/#conferences> to see the example. Open <http://localhost:5173/api/conferences> to inspect the response directly. The sample data lives in the route. Add access checks before returning real conference records.
 
 ## Add a model and database migration
 

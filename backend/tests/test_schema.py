@@ -37,23 +37,7 @@ def schema_engine():
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001"
             assert connection.scalar(text("SELECT COUNT(*) FROM users")) == 1
             connection.execute(text("DELETE FROM users"))
-        command.upgrade(config, "0002")
-        with engine.begin() as connection:
-            connection.execute(text(
-                'INSERT INTO "Users" ("ID", firstname, lastname, email, "createdAt", "updatedAt") '
-                "VALUES ('legacy-chair', 'Legacy', 'Chair', 'legacy@example.test', now(), now())"
-            ))
-            connection.execute(text(
-                'INSERT INTO "Conference" ("ID", "userId", deadline, title, description, "createdAt", "updatedAt") '
-                "VALUES ('legacy', 'legacy-chair', '2026-12-01 12:00:00', 'Legacy', 'Existing', now(), now())"
-            ))
         command.upgrade(config, "head")
-        with engine.begin() as connection:
-            assert connection.execute(text(
-                'SELECT deadline, "reviewDeadline" FROM "Conference" WHERE "ID" = :id'
-            ), {"id": "legacy"}).one() == (datetime(2026, 12, 1, 12), None)
-            connection.execute(text('DELETE FROM "Conference" WHERE "ID" = :id'), {"id": "legacy"})
-            connection.execute(text('DELETE FROM "Users" WHERE "ID" = :id'), {"id": "legacy-chair"})
         command.downgrade(config, "0001")
         assert "users" in inspect(engine).get_table_names()
         command.upgrade(config, "head")
@@ -65,8 +49,7 @@ def schema_engine():
 def test_erd_table_and_column_names(schema_engine):
     expected = {
         "Users": ["ID", "firstname", "lastname", "email", "createdAt", "updatedAt"],
-        "Conference": ["ID", "userId", "SubmissionId", "deadline", "website", "title", "description",
-                       "createdAt", "updatedAt", "reviewDeadline"],
+        "Conference": ["ID", "userId", "SubmissionId", "deadline", "website", "title", "description", "createdAt", "updatedAt"],
         "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt"],
         "Papers": ["ID", "userId", "pdf", "title", "abstract", "summary", "conclusion", "desicion", "createdAt", "updatedAt"],
         "Feedback": ["ID", "userId", "paperId", "score", "commentary", "createdAt", "updatedAt"],
@@ -76,11 +59,6 @@ def test_erd_table_and_column_names(schema_engine):
     for table, columns in expected.items():
         assert [column["name"] for column in schema.get_columns(table)] == columns
         assert schema.get_pk_constraint(table)["constrained_columns"] == ["ID"]
-    assert {constraint["name"] for constraint in schema.get_check_constraints("Conference")} == {
-        "ck_conference_deadline_order",
-    }
-    columns = {column["name"]: column for column in schema.get_columns("Conference")}
-    assert columns["userId"]["nullable"]
 
 
 def test_erd_foreign_keys(schema_engine):
