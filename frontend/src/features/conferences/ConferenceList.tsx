@@ -14,16 +14,17 @@ const deadlineFormat = new Intl.DateTimeFormat(undefined, {
 });
 
 type ConferenceListProps = {
+  forSubmission?: boolean;
   selectedId?: string;
 };
 
-export default function ConferenceList({ selectedId }: ConferenceListProps) {
+export default function ConferenceList({ forSubmission = false, selectedId }: ConferenceListProps) {
   const [catalog, setCatalog] = useState<ConferenceCatalog | null>(null);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
-    getConferences(controller.signal)
+    getConferences(controller.signal, forSubmission)
       .then((data) => { if (!controller.signal.aborted) setCatalog(data); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -32,7 +33,7 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
           : 'Could not load conferences. Try reloading the page.');
       });
     return () => controller.abort();
-  }, []);
+  }, [forSubmission]);
 
   function addConference(conference: Conference) {
     setCatalog((previous) => previous && {
@@ -54,7 +55,7 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
         {selected
           ? <ConferenceDetails conference={selected} />
           : <p>This conference could not be found.</p>}
-        <a href="#conferences">Choose a conference</a>
+        <a href="#submissions">Choose a conference</a>
       </section>
     );
   }
@@ -63,12 +64,12 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
     <>
       {catalog.canCreate && <ConferenceForm onCreated={addConference} />}
       <section className="feature-plan" aria-labelledby="conference-list-title">
-        <h2 id="conference-list-title">Conferences</h2>
+        <h2 id="conference-list-title">{forSubmission ? 'Choose a conference' : 'Conferences'}</h2>
         {catalog.conferences.length === 0 ? <p>No conferences to show.</p> : (
           <ul className="conference-list">
             {catalog.conferences.map((conference) => (
               <li key={conference.id}>
-                <ConferenceDetails conference={conference} showSubmissionLink />
+                <ConferenceDetails conference={conference} showSubmissionActions />
               </li>
             ))}
           </ul>
@@ -78,9 +79,9 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
   );
 }
 
-function ConferenceDetails({ conference, showSubmissionLink = false }: {
+function ConferenceDetails({ conference, showSubmissionActions = false }: {
   conference: Conference;
-  showSubmissionLink?: boolean;
+  showSubmissionActions?: boolean;
 }) {
   const deadline = new Date(conference.submissionDeadline);
   const submissionsOpen = deadline.getTime() > Date.now();
@@ -89,7 +90,13 @@ function ConferenceDetails({ conference, showSubmissionLink = false }: {
       <h3>{conference.name}</h3>
       <p className="conference-description">{conference.description}</p>
       <p>Submission deadline <time dateTime={conference.submissionDeadline}>{deadlineFormat.format(deadline)}</time></p>
-      {submissionsOpen && showSubmissionLink && (
+      {conference.canViewSubmissions && showSubmissionActions && (
+        <a href={'#conferences?submissions=' + encodeURIComponent(conference.id)}
+          aria-label={'View submissions for ' + conference.name}>
+          View submissions
+        </a>
+      )}
+      {submissionsOpen && showSubmissionActions && (
         <a href={'#submissions?conference=' + encodeURIComponent(conference.id)}
           aria-label={'Go to submissions for ' + conference.name}>
           Go to submissions

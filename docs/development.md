@@ -18,6 +18,14 @@ Anonymous conferences are saved with a null `userId`. With a verified Chair, `su
 
 The Submissions page reads the selected conference from `#submissions?conference=<id>`. The paper submission feature can use this ID when it connects its upload form.
 
+### Chair submission list
+
+The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.
+
+The endpoint requires verified `g.claims` and returns 401 while the shared login integration is unavailable. When the auth branch lands, use its login verifier for the endpoint and verify bearer tokens on the conference catalog so it can identify the Chair's conferences. Use the shared authenticated API client for these calls. The backend tests pass verified identities through Flask's request context.
+
+When integrating the paper submission writer, pass the selected `conferenceId` to the backend and persist it on `Submission` in the same transaction as the paper. Use the signed-in submitter's ID for `Submission.userId`. The Chair view reads `Submission.status`, so later review, decision and withdrawal workflows should update that submission's status.
+
 ## Add a model and database migration
 
 1. Create a model in `backend/app/models/` inheriting from `app.db.Base`.

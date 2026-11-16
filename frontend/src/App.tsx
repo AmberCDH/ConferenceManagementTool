@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getReadiness } from './api';
 import ConferenceList from './features/conferences/ConferenceList';
+import ConferenceSubmissions from './features/conferences/ConferenceSubmissions';
 import HomePage from './features/home/HomePage';
 
 const sections = [
@@ -40,7 +41,9 @@ export default function App() {
   const [attempt, setAttempt] = useState(0);
   const [page, query] = location.split('?', 2);
   const section = sections.find(({ id }) => id === page);
-  const selectedConference = new URLSearchParams(query).get('conference');
+  const params = new URLSearchParams(query);
+  const selectedConference = params.get('conference');
+  const submissionsConference = page === 'conferences' ? params.get('submissions') : null;
 
   useEffect(() => {
     function onNavigate() {
@@ -89,14 +92,18 @@ export default function App() {
             <a className="back-link" href="#home">← Back to home</a>
             <h1 id="page-title">{section.name}</h1>
             <p className="intro">{section.description}</p>
-            {section.id === 'conferences' && <ConferenceList />}
-            {section.id === 'submissions' && (selectedConference
-              ? <ConferenceList selectedId={selectedConference} />
-              : <p className="feature-plan"><a href="#conferences">Choose a conference to submit to</a></p>)}
-            <div className="feature-plan">
-              <h2>Planned features</h2>
-              <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
-            </div>
+            {section.id === 'conferences' && (submissionsConference
+              ? <ConferenceSubmissions key={submissionsConference} conferenceId={submissionsConference} />
+              : <ConferenceList />)}
+            {section.id === 'submissions' && (
+              <ConferenceList forSubmission selectedId={selectedConference ?? undefined} />
+            )}
+            {!submissionsConference && (
+              <div className="feature-plan">
+                <h2>Planned features</h2>
+                <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+              </div>
+            )}
           </section>
         ) : (
           <HomePage sections={sections} />
