@@ -54,7 +54,7 @@ class CreatePaper:
 
 
 @dataclass(frozen=True, slots=True)
-class PaperMetadata:
+class ExtractedMetadata:
     """Metadata extracted from an uploaded PDF."""
 
     title: str | None
@@ -71,6 +71,9 @@ class PaperMetadata:
             "summary": self.summary,
             "conclusion": self.conclusion,
         }
+
+
+PaperMetadata = ExtractedMetadata
 
 
 def parse_user(value: object) -> str:

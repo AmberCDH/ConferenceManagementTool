@@ -7,12 +7,14 @@ The paper workflow follows the architecture diagram's layers:
 | `paperRoutes` | `backend/app/routes/papers.py` |
 | `paperController` | `backend/app/controllers/paper_controller.py` |
 | `SubmissionFacade` | `backend/app/services/submission_facade.py` |
+| `AIExtractionService` | `backend/app/services/ai_extraction_service.py` |
+| `OllamaAdapter` | `backend/app/services/ollama_adapter.py` |
 | `PaperService` | `backend/app/services/paper_service.py` |
 | `PaperRepository` | `backend/app/repositories/paper_repository.py` |
-| `CreatePaper` | `backend/app/models/paper.py` |
+| `CreatePaper` / `ExtractedMetadata` | `backend/app/models/paper.py` |
 | `Paper` table | `backend/app/models/schema.py` |
 
-The facade delegates to focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes, uploader binding and reference lookup; `pdf_metadata.py` owns the page and text limits plus the heading heuristics; `pdf_sandbox.py` runs that parsing in a child process with a time and memory limit.
+The facade delegates to focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes, uploader binding and reference lookup; `ai_extraction_service.py` and `ollama_adapter.py` extract metadata via an LLM when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are configured; `pdf_metadata.py` owns the page and text limits plus the heading heuristics used as a fallback; `pdf_sandbox.py` runs that parsing in a child process with a time and memory limit.
 
 ## Authorization
 

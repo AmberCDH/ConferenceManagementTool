@@ -681,3 +681,136 @@ def test_authorized_readers_can_look_up_files_without_the_uploader_check(app, cl
     assert storage.path(pdf).read_bytes() == data
     with pytest.raises(ValidationError):
         storage.owned_path(pdf, "user-2")
+
+
+def test_ai_extraction_service_calls_ollama_adapter_and_normalizes_output():
+    from app.models.paper import ExtractedMetadata
+    from app.services.ai_extraction_service import AIExtractionService
+    from app.services.ollama_adapter import OllamaAdapter
+
+    captured: dict[str, object] = {}
+
+    class StubOllamaAdapter(OllamaAdapter):
+        def __init__(self):
+            super().__init__(base_url="http://localhost:11434", model="test-model", timeout=5.0)
+
+        def generate_json(self, prompt: str, *, system: str | None = None, schema: dict[str, object] | None = None):
+            captured["prompt"] = prompt
+            captured["system"] = system
+            captured["schema"] = schema
+            return {
+                "title": "  AI Extracted\u202e   Title  ",
+                "authors": ["Alice Smith", "Bob Jones"],
+                "abstract": "AI abstract text.",
+                "summary": "Concise AI summary.",
+                "conclusion": "",
+            }
+
+    service = AIExtractionService(StubOllamaAdapter())
+    result = service.extractMetadata("Raw paper text from PDF.")
+    assert isinstance(result, ExtractedMetadata)
+    assert result == ExtractedMetadata(
+        title="AI Extracted Title",
+        authors="Alice Smith, Bob Jones",
+        abstract="AI abstract text.",
+        summary="Concise AI summary.",
+        conclusion=None,
+    )
+    assert "Raw paper text from PDF." in str(captured["prompt"])
+    assert captured["schema"] is not None
+
+
+def test_ollama_adapter_parses_generate_response_and_handles_errors(monkeypatch):
+    import json
+    from urllib.error import URLError
+    from app.services.ollama_adapter import OllamaAdapter, OllamaError
+
+    class DummyResponse:
+        def __init__(self, payload: dict[str, object]):
+            self._bytes = json.dumps(payload).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._bytes
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+    sent_requests = []
+
+    def fake_urlopen(request, timeout):
+        sent_requests.append((request, timeout))
+        return DummyResponse({
+            "response": json.dumps({
+                "title": "Model Title",
+                "authors": "Jane Doe",
+                "abstract": "Model Abstract",
+                "summary": "Model Summary",
+                "conclusion": "Model Conclusion",
+            }),
+        })
+
+    monkeypatch.setattr("app.services.ollama_adapter.urlopen", fake_urlopen)
+    adapter = OllamaAdapter("http://ollama.local:11434/", model="test-model", timeout=7.5)
+    parsed = adapter.generate_json("Extract metadata", system="System prompt")
+    assert parsed["title"] == "Model Title"
+    assert parsed["summary"] == "Model Summary"
+    req, timeout = sent_requests[0]
+    assert req.full_url == "http://ollama.local:11434/api/generate"
+    assert timeout == 7.5
+
+    def failing_urlopen(request, timeout):
+        raise URLError("connection refused")
+
+    monkeypatch.setattr("app.services.ollama_adapter.urlopen", failing_urlopen)
+    with pytest.raises(OllamaError, match="could not reach Ollama"):
+        adapter.generate_json("Extract metadata")
+
+
+def test_extract_metadata_uses_ai_when_configured_and_falls_back_on_outage(app, client, monkeypatch):
+    from app.services.ollama_adapter import OllamaAdapter, OllamaError
+
+    app.config["OLLAMA_BASE_URL"] = "http://localhost:11434"
+    app.config["OLLAMA_MODEL"] = "test-model"
+    pdf, _ = _upload(client)
+
+    def fake_generate_json(self, prompt: str, *, system: str | None = None, schema: dict[str, object] | None = None):
+        return {
+            "title": "LLM Title",
+            "authors": "LLM Author",
+            "abstract": "LLM Abstract",
+            "summary": "LLM generated summary.",
+            "conclusion": None,
+        }
+
+    monkeypatch.setattr(OllamaAdapter, "generate_json", fake_generate_json)
+    response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"},
+    )
+    assert response.status_code == 200
+    assert response.json == {
+        "title": "LLM Title",
+        "authors": "LLM Author",
+        "abstract": "LLM Abstract",
+        "summary": "LLM generated summary.",
+        # Falls back to PDF heuristic conclusion when LLM returns None
+        "conclusion": "This is the conclusion of the paper.",
+    }
+
+    def failing_generate_json(self, prompt: str, *, system: str | None = None, schema: dict[str, object] | None = None):
+        raise OllamaError("could not reach Ollama")
+
+    monkeypatch.setattr(OllamaAdapter, "generate_json", failing_generate_json)
+    fallback_response = client.post(
+        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"},
+    )
+    assert fallback_response.status_code == 200
+    assert fallback_response.json == {
+        "title": "A Test Paper",
+        "authors": "Jane Doe, John Roe",
+        "abstract": "This is the abstract of the paper.",
+        "summary": None,
+        "conclusion": "This is the conclusion of the paper.",
+    }

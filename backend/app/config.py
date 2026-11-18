@@ -32,4 +32,7 @@ def settings() -> dict:
         "KEYCLOAK_ALLOWED_CLIENTS": os.environ.get(
             "KEYCLOAK_ALLOWED_CLIENTS", "frontend,bruno-local",
         ),
+        "OLLAMA_BASE_URL": os.environ.get("OLLAMA_BASE_URL", ""),
+        "OLLAMA_MODEL": os.environ.get("OLLAMA_MODEL", ""),
+        "OLLAMA_TIMEOUT": float(os.environ.get("OLLAMA_TIMEOUT", "15")),
     }

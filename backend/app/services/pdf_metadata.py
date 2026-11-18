@@ -6,7 +6,7 @@ from pathlib import Path
 from pypdf import PdfReader
 
 from app.errors import ValidationError
-from app.models.paper import PaperMetadata
+from app.models.paper import ExtractedMetadata, PaperMetadata
 
 _MAX_DOCUMENT_PAGES = 100
 _MAX_PAGES = 10
@@ -18,15 +18,32 @@ _CONCLUSION_END = r"\b(?:references|bibliography|acknowledg(?:e)?ments?|appendix
 
 def read_metadata(path: Path) -> PaperMetadata:
     """Read a stored PDF and return bounded metadata or raise ValidationError."""
+    metadata, _ = read_metadata_and_text(path)
+    return metadata
+
+
+def read_metadata_and_text(path: Path) -> tuple[PaperMetadata, str]:
+    """Read a stored PDF and return (bounded metadata, bounded raw text)."""
     try:
-        return _read_metadata(path)
+        return _read_metadata_and_text(path)
     except ValidationError:
         raise
     except Exception as error:
         raise ValidationError("could not read the uploaded PDF") from error
 
 
-def _read_metadata(path: Path) -> PaperMetadata:
+def merge_metadata(primary: ExtractedMetadata, fallback: ExtractedMetadata) -> ExtractedMetadata:
+    """Prefer non-empty fields from primary, falling back field-by-field."""
+    return ExtractedMetadata(
+        title=primary.title or fallback.title,
+        authors=primary.authors or fallback.authors,
+        abstract=primary.abstract or fallback.abstract,
+        summary=primary.summary or fallback.summary,
+        conclusion=primary.conclusion or fallback.conclusion,
+    )
+
+
+def _read_metadata_and_text(path: Path) -> tuple[PaperMetadata, str]:
     reader = PdfReader(str(path), strict=False)
     if reader.is_encrypted:
         raise ValidationError("encrypted PDFs are not supported")
@@ -49,13 +66,14 @@ def _read_metadata(path: Path) -> PaperMetadata:
         if len(candidate) <= 255 and "abstract" not in candidate.lower():
             authors = candidate
 
-    return PaperMetadata(
+    metadata = PaperMetadata(
         title=title,
         authors=authors,
         abstract=_section(raw_text, r"abstract", _SECTION_END, last=False),
         summary=_section(raw_text, r"summary", _SECTION_END, last=False),
         conclusion=_section(raw_text, r"conclusions?", _CONCLUSION_END, last=True),
     )
+    return metadata, raw_text
 
 
 def _page_texts(reader: PdfReader) -> list[str]:

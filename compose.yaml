@@ -23,6 +23,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-cmt}
       DB_HOST: db
       UPLOAD_DIR: /data/papers
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-15}
     volumes:
       - ./backend:/app
       - papers:/data/papers
