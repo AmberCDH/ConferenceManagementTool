@@ -88,6 +88,31 @@ uv pip compile requirements-dev.in --python-version 3.12 --universal --generate-
 
 Rebuild the backend image afterwards. Both lock files belong in Git. The backend development image includes pytest; a future deployment should install only `requirements.txt` and use a production WSGI server.
 
+## Static analysis (SAST)
+
+CI runs [Semgrep Community Edition](https://semgrep.dev/docs/) on every push and pull request. The engine is LGPL-2.1. The `p/default` and `p/secrets` registry rulesets are free for internal use but are licensed under the Semgrep Rules License, not an OSI license; if the rules must also be open source, use [Opengrep](https://opengrep.dev/) with rules the team maintains (the CLI is compatible).
+
+The scan covers Python, TypeScript/React, Dockerfiles, Compose and GitHub Actions. Error-severity findings fail the `SAST (Semgrep)` job and therefore the image build; warnings are written to the `semgrep-sarif` artifact.
+
+Run the same gate locally with Docker:
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.186.0 \
+  semgrep scan --config p/default --config p/secrets --severity ERROR
+```
+
+Drop `--severity ERROR` to see warnings too. Do not add Semgrep to `requirements*.txt`; CI installs the pinned version from `.github/semgrep-requirements.txt` so the application image stays lean.
+
+Suppress only audited false positives, with the exact rule id and a reason on the preceding line:
+
+```python
+# Interpolated names are fixed constants, never request data.
+# nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+op.execute(f"LOCK TABLE {table_list} IN ACCESS EXCLUSIVE MODE")
+```
+
+Prefer fixing a finding; every suppression needs a reviewable reason. The registry rulesets change over time, so a new rule can surface in a previously green PR.
+
 ## Troubleshooting
 
 - Docker connection error: start Docker Desktop.

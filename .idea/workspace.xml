@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="Added Semgrep in the CI/CD as SAST" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="main" />
+      </map>
+    </option>
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;AmberCDH&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/AmberCDH/ConferenceManagementTool.git&quot;,
+    &quot;accountId&quot;: &quot;eae161b2-ee8f-4953-8b45-3b2fc2a35afc&quot;
+  }
+}</component>
+  <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/frontend/node_modules/vite/dist/node/index.d.ts" root0="SKIP_INSPECTION" />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.0000000000000016" />
+      <entry key="MS500" value="1.0015212606727997" />
+      <entry key="S2" value="1.4317508769881002" />
+      <entry key="S5" value="3.2840679572236806" />
+      <entry key="S10" value="6.040301064964392" />
+      <entry key="S30" value="11.268113411196671" />
+      <entry key="S60" value="14.23931381292994" />
+      <entry key="M2" value="18.41905476124828" />
+      <entry key="M5" value="26.06962811531197" />
+      <entry key="M10" value="32.77607151658122" />
+      <entry key="M15" value="38.29075884986086" />
+      <entry key="M30" value="54.119077907976255" />
+      <entry key="H1" value="78.13047430147797" />
+      <entry key="H2" value="112.54885557193751" />
+      <entry key="H4" value="167.87554382404062" />
+      <entry key="D1" value="304.89769278746724" />
+      <entry key="W1" value="347.9532055136152" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="3.0947835498180916E-174" />
+      <entry key="M2" value="1.7591996901483626E-87" />
+      <entry key="M5" value="1.9866714740882735E-35" />
+      <entry key="M10" value="4.457209299649594E-18" />
+      <entry key="M15" value="2.7083743076574276E-12" />
+      <entry key="M30" value="1.6457139203571896E-6" />
+      <entry key="H1" value="0.0012828538187795164" />
+      <entry key="H2" value="0.035816948764230576" />
+      <entry key="H4" value="0.1892536624856441" />
+      <entry key="D1" value="0.7577176124422769" />
+      <entry key="W1" value="0.9611402591757758" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.9526379980439388" />
+      <entry key="MS500" value="0.991850952750776" />
+      <entry key="S2" value="1.4282786120058018" />
+      <entry key="S5" value="3.2803385951403228" />
+      <entry key="S10" value="6.0351006781001395" />
+      <entry key="S30" value="11.262346511694684" />
+      <entry key="S60" value="14.235118072522374" />
+      <entry key="M2" value="18.41637727955664" />
+      <entry key="M5" value="26.06828298925873" />
+      <entry key="M10" value="32.77528262908341" />
+      <entry key="M15" value="38.290160466583714" />
+      <entry key="M30" value="54.118676689867165" />
+      <entry key="H1" value="78.13148311981139" />
+      <entry key="H2" value="112.58448628042949" />
+      <entry key="H4" value="168.06466335910724" />
+      <entry key="D1" value="305.65537008701835" />
+      <entry key="W1" value="348.9143391840633" />
+    </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="CurrentFile" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3Lxt1XZNzyfChnGGyCUg1B2MWSS" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "JavaScript Debug.index.html.executor": "Run",
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "dev",
+    "git.auto.fetch.suggestion.counter": "3",
+    "javascript.preferred.runtime.type.id": "node",
+    "node.js.detected.package.eslint": "true",
+    "node.js.detected.package.tslint": "true",
+    "node.js.selected.package.eslint": "(autodetect)",
+    "node.js.selected.package.tslint": "(autodetect)",
+    "nodejs_interpreter_path": "/home/amber/.config/JetBrains/WebStorm2026.3/node/versions/26.13.0/bin/node",
+    "nodejs_package_manager_path": "npm",
+    "npm.build.executor": "Run",
+    "npm.dev.executor": "Run",
+    "npm.preview.executor": "Run",
+    "npm.typecheck.executor": "Run",
+    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
+    "settings.editor.selected.configurable": "reference.settingsdialog.IDE.editor.colors.com.intellij.openapi.options.colors.pages.CustomColorsPage",
+    "ts.external.directory.path": "/home/amber/WebstormProjects/ConferenceManagementTool/frontend/node_modules/typescript/lib"
+  }
+}]]></component>
+  <component name="PyDebuggerOptionsProvider">
+    <option name="myDebuggerBackend" value="DEBUGPY" />
+  </component>
+  <component name="RunManager" selected="npm.dev">
+    <configuration name="build" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="build" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="dev" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="dev" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="preview" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="preview" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="typecheck" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="typecheck" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="npm.typecheck" />
+        <item itemvalue="npm.preview" />
+        <item itemvalue="npm.dev" />
+        <item itemvalue="npm.build" />
+        <item itemvalue="npm.typecheck" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-WS-263.7307.202" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="" />
+      <created>1794407332936</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1794407332936</updated>
+      <workItem from="1794407334991" duration="360000" />
+      <workItem from="1794475143075" duration="1778000" />
+      <workItem from="1794484863387" duration="610000" />
+      <workItem from="1794485491047" duration="504000" />
+      <workItem from="1794486016230" duration="9897000" />
+      <workItem from="1794561432243" duration="15375000" />
+      <workItem from="1794918838638" duration="160000" />
+      <workItem from="1794993014248" duration="177000" />
+      <workItem from="1794995608844" duration="2960000" />
+      <workItem from="1794998815686" duration="138000" />
+      <workItem from="1794998969955" duration="2303000" />
+    </task>
+    <task id="LOCAL-00001" summary="paper and pdf creation">
+      <option name="closed" value="true" />
+      <created>1794496350494</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1794496350494</updated>
+    </task>
+    <task id="LOCAL-00002" summary="backend port configurable via .env">
+      <option name="closed" value="true" />
+      <created>1794566923682</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1794566923682</updated>
+    </task>
+    <task id="LOCAL-00003" summary="added test for pdf length, type, corruption and Right-to-Left Override (RTLO) - windows &quot;bug&quot;">
+      <option name="closed" value="true" />
+      <created>1794567044659</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1794567044659</updated>
+    </task>
+    <task id="LOCAL-00004" summary="added error handling">
+      <option name="closed" value="true" />
+      <created>1794582687911</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1794582687912</updated>
+    </task>
+    <task id="LOCAL-00005" summary="removed arabic for security measures and deleted decision-making from author">
+      <option name="closed" value="true" />
+      <created>1794585204341</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1794585204341</updated>
+    </task>
+    <task id="LOCAL-00006" summary="Added Semgrep in the CI/CD as SAST">
+      <option name="closed" value="true" />
+      <created>1795001208549</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1795001208549</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+    <option name="exactExcludedFiles">
+      <list>
+        <option value="$PROJECT_DIR$/frontend/vite.config.js" />
+      </list>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="paper and pdf creation" />
+    <MESSAGE value="backend port configurable via .env" />
+    <MESSAGE value="added test for pdf length, type, corruption and Right-to-Left Override (RTLO) - windows &quot;bug&quot;" />
+    <MESSAGE value="added error handling" />
+    <MESSAGE value="removed arabic for security measures and deleted decision-making from author" />
+    <MESSAGE value="Added Semgrep in the CI/CD as SAST" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added Semgrep in the CI/CD as SAST" />
+  </component>
+</project>

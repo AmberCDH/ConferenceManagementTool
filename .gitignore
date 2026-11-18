@@ -238,3 +238,6 @@ bruno/
 
 # SAST output
 semgrep.sarif
+# A compiled .js config would shadow vite.config.ts and break the ESM build.
+frontend/vite.config.js
+

@@ -1,0 +1,2 @@
+# SAST tooling for CI; installed separately from the application dependencies.
+semgrep==1.186.0
