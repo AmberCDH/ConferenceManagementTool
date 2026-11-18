@@ -1061,7 +1061,7 @@ def test_upload_rejects_pdf_with_embedded_javascript_action(app, client):
 
 
 def test_ai_extraction_service_calls_ollama_adapter_and_normalizes_output():
-    from app.models.paper import ExtractedMetadata
+    from app.models.paper import PaperMetadata
     from app.services.ai_extraction_service import AIExtractionService
     from app.services.ollama_adapter import OllamaAdapter
 
@@ -1085,8 +1085,8 @@ def test_ai_extraction_service_calls_ollama_adapter_and_normalizes_output():
 
     service = AIExtractionService(StubOllamaAdapter())
     result = service.extractMetadata("Raw paper text from PDF.")
-    assert isinstance(result, ExtractedMetadata)
-    assert result == ExtractedMetadata(
+    assert isinstance(result, PaperMetadata)
+    assert result == PaperMetadata(
         title="AI Extracted Title",
         authors="Alice Smith, Bob Jones",
         abstract="AI abstract text.",
