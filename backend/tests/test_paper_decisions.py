@@ -20,12 +20,11 @@ def _pdf() -> bytes:
 def _submit(client) -> str:
     upload = client.post(
         "/api/papers/pdf",
-        data={"pdf": (BytesIO(_pdf()), "paper.pdf"), "userId": "user-1"},
+        data={"pdf": (BytesIO(_pdf()), "paper.pdf")},
         content_type="multipart/form-data",
     )
     assert upload.status_code == 201
     response = client.post("/api/papers", json={
-        "userId": "user-1",
         "pdf": upload.json["pdf"],
         "title": "Paper title",
         "abstract": "Paper abstract",

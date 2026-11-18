@@ -14,24 +14,28 @@ The paper workflow follows the architecture diagram's layers:
 
 The facade delegates to focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes, uploader binding and reference lookup; `pdf_metadata.py` owns the page and text limits plus the heading heuristics; `pdf_sandbox.py` runs that parsing in a child process with a time and memory limit.
 
+## Authorization
+
+Every paper endpoint requires a Keycloak access token: `Authorization: Bearer <token>`. The token's `sub` is the authenticated author; a `userId` form field is ignored and a `userId` JSON field is rejected. A stored paper can be fetched or edited only by its author; another authenticated user receives `403 forbidden`. Assigned-reviewer access is not implemented yet.
+
 ## Workflow
 
-1. Upload the PDF with `POST /api/papers/pdf`, multipart fields `pdf` and `userId`.
-2. Extract metadata with `POST /api/papers/extract-metadata` and the same `userId`.
+1. Upload the PDF with `POST /api/papers/pdf`, multipart field `pdf`.
+2. Extract metadata with `POST /api/papers/extract-metadata` and the returned reference.
 3. Review or change the metadata, then submit with `POST /api/papers`.
 4. Fetch or update the stored paper with `GET` or `PATCH /api/papers/{id}`.
 
 ```sh
-curl -F "pdf=@paper.pdf" -F "userId=user-1" http://localhost:5173/api/papers/pdf
+curl -H "Authorization: Bearer $TOKEN" \
+  -F "pdf=@paper.pdf" http://localhost:5173/api/papers/pdf
 # {"pdf":"3f2c...a1.pdf"}
 
-curl -H "Content-Type: application/json" \
-  -d '{"pdf":"3f2c...a1.pdf","userId":"user-1"}' \
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"pdf":"3f2c...a1.pdf"}' \
   http://localhost:5173/api/papers/extract-metadata
 # {"title":"...","authors":"...","abstract":"...","summary":null,"conclusion":"..."}
 
-curl -H "Content-Type: application/json" -d '{
-  "userId": "user-1",
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
   "pdf": "3f2c...a1.pdf",
   "title": "Paper title",
   "abstract": "Paper abstract",
@@ -41,7 +45,7 @@ curl -H "Content-Type: application/json" -d '{
 }' http://localhost:5173/api/papers
 ```
 
-`userId` must reference an existing `Users.ID` row; there is no account API yet. The uploader of a PDF and the `userId` of extraction, submission and the stored paper must match. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram.
+The uploader, extractor and author are the token's `sub`; a payload that includes `userId` is rejected as an unknown field. The first successful submission links that `sub` to a `Users` row built from the token's `given_name`, `family_name` and `email` claims (falling back to `preferred_username` and then the subject), so no separate account call is needed. The uploader of a PDF and the author of the stored paper must match the same subject. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram.
 
 ## Response entity
 
@@ -87,7 +91,7 @@ New papers start as `pending`. `PaperService.decide()` is the only writer of the
 - Metadata extraction reads at most 10 pages and 200,000 characters, and rejects documents with more than 100 pages. It uses PDF document metadata first, then heading-based section extraction.
 - Parsing runs in a child process limited to 10 seconds of CPU and 512 MB of address space (`PDF_EXTRACTION_MEMORY_BYTES` overrides the memory limit). Failures, crashes and timeouts return the same generic error, so parser diagnostics stay server-side.
 - A file with a valid signature but an unreadable body is stored and then rejected by metadata extraction with 400 `could not read the uploaded PDF`.
-- The API returns JSON errors with an `error` field. Invalid input returns 400, an unknown user returns a generic 422, and an unknown paper returns 404. Unknown-field errors list at most three shortened names.
-- The uploader is checked against the stored upload, but the client still chooses `userId` until Keycloak authentication is wired in. Do not expose these endpoints publicly.
+- The API returns JSON errors with an `error` field. Invalid input returns 400, a database constraint violation returns a generic 422, and an unknown paper returns 404. The backend log names the violated constraint. Unknown-field errors list at most three shortened names.
+- The uploader is the token's `sub`; the client cannot choose it. `GET` and `PATCH` return `403` for a different authenticated user. Assigned-reviewer access and authorized downloads are still pending.
 
 `CreatePaper.authors` is stored in the nullable `Papers.authors` column added by migration `0003`; the original Task 2.1 table did not include it.

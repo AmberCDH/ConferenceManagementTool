@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
-from flask import Blueprint, current_app, request
+from flask import Blueprint, current_app, g, request
 
+from app.auth import login_required
 from app.controllers.paper_controller import PaperController
 from app.repositories.paper_repository import PaperRepository
 from app.services.paper_service import PaperService
@@ -21,30 +22,36 @@ def _controller() -> PaperController:
 
 
 @bp.post("/pdf")
+@login_required
 def upload_pdf():
-    # TODO(auth): take the uploader from the session instead of the multipart form.
-    return _controller().upload_pdf(request.files.get("pdf"), request.form.get("userId"))
+    # The uploader is the authenticated subject, never a multipart form field.
+    return _controller().upload_pdf(request.files.get("pdf"), g.claims["sub"])
 
 
 @bp.post("/extract-metadata")
+@login_required
 def extract_metadata():
-    # TODO(auth): take the requester from the session and allow assigned reviewers.
-    return _controller().extract_metadata(request.get_json(silent=True))
+    # TODO(auth): allow assigned reviewers to extract metadata for their papers.
+    return _controller().extract_metadata(request.get_json(silent=True), g.claims["sub"])
 
 
 @bp.post("")
+@login_required
 def submit_paper():
-    # TODO(auth): set CreatePaper.userId from the session, never from the body.
-    return _controller().submit_paper(request.get_json(silent=True))
+    # The author is the authenticated subject, never a JSON field.
+    return _controller().submit_paper(request.get_json(silent=True), g.claims)
 
 
 @bp.get("/<paper_id>")
+@login_required
 def get_paper(paper_id: str):
-    # TODO(auth): allow the author and assigned reviewers only.
-    return _controller().get_paper(paper_id)
+    # TODO(auth): allow assigned reviewers as well as the author.
+    return _controller().get_paper(paper_id, g.claims["sub"])
 
 
 @bp.patch("/<paper_id>")
+@login_required
 def update_metadata(paper_id: str):
-    # TODO(auth): require the session user to equal paper.userId before editing.
-    return _controller().update_metadata(paper_id, request.get_json(silent=True))
+    return _controller().update_metadata(
+        paper_id, request.get_json(silent=True), g.claims["sub"],
+    )

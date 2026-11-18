@@ -58,13 +58,13 @@ For database operations use short-lived SQLAlchemy sessions, for example `with S
 
 The application schema follows the five tables in the Task 2.1 ERD. See the [database documentation](database.md) for the exact table names, relationships, and migration instructions.
 
-Keycloak owns authentication, roles, and permissions. Coordinate the application user mapping with the teammate implementing Keycloak.
+Keycloak owns authentication, roles, and permissions. Paper routes validate bearer tokens with `app/auth.py` and use `g.claims["sub"]` as the author. See [authentication](authentication.md) for the Keycloak service and login flow. User submission links the subject to `Users` through `app/repositories/user_repository.py`; other features that need a user row should call the same `UserRepository.ensure`.
 
 ## Where teammates can integrate
 
-- **Authentication:** add settings in `app/config.py`, reusable API access checks in the backend, and login handling in the frontend. Centralized API calls are the place to attach the agreed credentials. Conference membership and ownership checks must still happen on the backend. No authentication or role implementation is included here.
+- **Authentication:** `app/auth.py` validates Keycloak access tokens, and paper routes derive the author from `g.claims["sub"]`. Paper ownership checks live in `PaperController`. Reviewer roles and conference membership are still pending.
 - **AI:** introduce a backend module for the Ollama connection and call it from an authorized API route. Keep addresses and model choices configurable, apply timeouts and keep ordinary workflows usable during an AI outage. The browser should not call Ollama directly. No AI dependencies, containers or routes are included here.
-- **Papers:** the submission API in `app/routes/papers.py` uses `current_app.config["UPLOAD_DIR"]`, validates PDF uploads and stores them under random names. Authentication, paper ownership checks and authorized downloads are still required before exposing it. The storage volume is not a public static server.
+- **Papers:** the submission API in `app/routes/papers.py` requires a Keycloak token, enforces author-only fetch/edit, validates PDF uploads and stores them under random names. Reviewer access and authorized downloads are still required before exposing it. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 
 ## Dependency updates
