@@ -22,4 +22,10 @@ def settings() -> dict:
     return {
         "DATABASE_URL": database_url(),
         "UPLOAD_DIR": Path(os.environ.get("UPLOAD_DIR", "/data/papers")),
+        "KEYCLOAK_ISSUER": os.environ.get("KEYCLOAK_ISSUER", "http://localhost:8080/realms/cmt"),
+        "KEYCLOAK_JWKS_URL": os.environ.get(
+            "KEYCLOAK_JWKS_URL",
+            "http://keycloak:8080/realms/cmt/protocol/openid-connect/certs",
+        ),
+        "KEYCLOAK_CLIENT_ID": os.environ.get("KEYCLOAK_CLIENT_ID", "frontend"),
     }
