@@ -22,4 +22,7 @@ def settings() -> dict:
     return {
         "DATABASE_URL": database_url(),
         "UPLOAD_DIR": Path(os.environ.get("UPLOAD_DIR", "/data/papers")),
+        "OLLAMA_BASE_URL": os.environ.get("OLLAMA_BASE_URL", ""),
+        "OLLAMA_MODEL": os.environ.get("OLLAMA_MODEL", ""),
+        "OLLAMA_TIMEOUT": float(os.environ.get("OLLAMA_TIMEOUT", "15")),
     }
