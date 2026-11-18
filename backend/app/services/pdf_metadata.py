@@ -6,7 +6,7 @@ from pathlib import Path
 from pypdf import PdfReader
 
 from app.errors import ValidationError
-from app.models.paper import ExtractedMetadata, PaperMetadata
+from app.models.paper import PaperMetadata
 from app.services.content_screening import screen_pdf_text
 
 _MAX_DOCUMENT_PAGES = 100
@@ -33,9 +33,9 @@ def read_metadata_and_text(path: Path) -> tuple[PaperMetadata, str]:
         raise ValidationError("could not read the uploaded PDF") from error
 
 
-def merge_metadata(primary: ExtractedMetadata, fallback: ExtractedMetadata) -> ExtractedMetadata:
+def merge_metadata(primary: PaperMetadata, fallback: PaperMetadata) -> PaperMetadata:
     """Prefer non-empty fields from primary, falling back field-by-field."""
-    return ExtractedMetadata(
+    return PaperMetadata(
         title=primary.title or fallback.title,
         authors=primary.authors or fallback.authors,
         abstract=primary.abstract or fallback.abstract,

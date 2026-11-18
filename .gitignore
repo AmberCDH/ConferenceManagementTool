@@ -233,3 +233,7 @@ frontend/vite.config.js
 # Bruno collections are local-only.
 *.bru
 bruno/
+
+# AI agent system skills
+skills/
+

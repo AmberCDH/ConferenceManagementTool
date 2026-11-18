@@ -2,7 +2,7 @@
 
 import unicodedata
 
-from app.models.paper import DIRECTION_CONTROLS, ExtractedMetadata, MAX_AUTHORS, MAX_TITLE
+from app.models.paper import DIRECTION_CONTROLS, MAX_AUTHORS, MAX_TITLE, PaperMetadata
 from app.services.content_screening import is_safe_ai_field, screen_pdf_text
 from app.services.ollama_adapter import OllamaAdapter
 
@@ -36,10 +36,10 @@ class AIExtractionService:
     def __init__(self, adapter: OllamaAdapter):
         self.adapter = adapter
 
-    def extract_metadata(self, text: str) -> ExtractedMetadata:
+    def extract_metadata(self, text: str) -> PaperMetadata:
         bounded = (text or "").strip()[:_MAX_PROMPT_TEXT]
         if not bounded:
-            return ExtractedMetadata(
+            return PaperMetadata(
                 title=None,
                 authors=None,
                 abstract=None,
@@ -63,7 +63,7 @@ class AIExtractionService:
             system=_SYSTEM_PROMPT,
             schema=_METADATA_SCHEMA,
         )
-        return ExtractedMetadata(
+        return PaperMetadata(
             title=_clean_field(data.get("title"), MAX_TITLE),
             authors=_clean_field(data.get("authors"), MAX_AUTHORS),
             abstract=_clean_field(data.get("abstract"), _MAX_SECTION),
@@ -71,7 +71,7 @@ class AIExtractionService:
             conclusion=_clean_field(data.get("conclusion"), _MAX_SECTION),
         )
 
-    def extractMetadata(self, text: str) -> ExtractedMetadata:  # noqa: N802 - class diagram name
+    def extractMetadata(self, text: str) -> PaperMetadata:  # noqa: N802 - class diagram name
         return self.extract_metadata(text)
 
 

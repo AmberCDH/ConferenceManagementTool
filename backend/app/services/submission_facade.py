@@ -6,7 +6,7 @@ from pathlib import Path
 from werkzeug.datastructures import FileStorage
 
 from app.errors import ServiceUnavailable
-from app.models.paper import CreatePaper, ExtractedMetadata
+from app.models.paper import CreatePaper, PaperMetadata
 from app.models.schema import Paper
 from app.services.ai_extraction_service import AIExtractionService
 from app.services.ollama_adapter import OllamaError, OllamaTimeoutError
@@ -49,7 +49,7 @@ class SubmissionFacade:
     def process_pdf(self, upload: FileStorage, uploader: str) -> str:
         return self.storage.save(read_pdf_upload(upload), uploader)
 
-    def extract_metadata(self, pdf: str, requester: str) -> ExtractedMetadata:
+    def extract_metadata(self, pdf: str, requester: str) -> PaperMetadata:
         path = self.storage.owned_path(pdf, requester)
         if self.ai_extraction_service is None:
             return extract_pdf_metadata(path)
