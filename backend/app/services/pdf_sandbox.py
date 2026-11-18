@@ -8,6 +8,7 @@ from pathlib import Path
 
 from app.errors import ValidationError
 from app.models.paper import PaperMetadata
+from app.services.content_screening import MALICIOUS_PDF_MESSAGE
 from app.services.pdf_metadata import read_metadata_and_text
 
 _TIMEOUT_SECONDS = 10
@@ -17,6 +18,7 @@ _SAFE_MESSAGES = frozenset({
     "encrypted PDFs are not supported",
     "the PDF has too many pages",
     "could not read the uploaded PDF",
+    MALICIOUS_PDF_MESSAGE,
 })
 _UNREADABLE = "could not read the uploaded PDF"
 
