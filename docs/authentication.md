@@ -107,7 +107,8 @@ Hiding a button in the frontend is not a security measure. The backend must enfo
 | `KC_ADMIN_PASSWORD` | `.env` | `admin` | First admin password. Only used when Keycloak first initializes its database. |
 | `KEYCLOAK_ISSUER` | environment, read in `config.py` | `http://localhost:8080/realms/cmt` | The address *browsers* use. Must equal the `iss` claim in tokens. |
 | `KEYCLOAK_JWKS_URL` | environment, read in `config.py` | `http://keycloak:8080/realms/cmt/protocol/openid-connect/certs` | The address the *backend container* uses to fetch Keycloak's public keys. |
-| `KEYCLOAK_CLIENT_ID` | environment, read in `config.py` | `frontend` | Tokens must have been issued to this client. |
+| `KEYCLOAK_CLIENT_ID` | environment, read in `config.py` | `frontend` | Client ID used by the frontend. |
+| `KEYCLOAK_ALLOWED_CLIENTS` | environment, read in `config.py` | `frontend,bruno-local` | Comma-separated client IDs allowed to call the API. `bruno-local` is for local Bruno testing only; set `KEYCLOAK_ALLOWED_CLIENTS=frontend` outside development. |
 | Keycloak URL, realm, client id | `frontend/src/auth.ts` | `http://localhost:8080`, `cmt`, `frontend` | Frontend connection settings. |
 
 There are two Keycloak addresses because `localhost` inside the backend container means the backend itself, not Keycloak. `KC_HOSTNAME: http://localhost:8080` in `compose.yaml` makes Keycloak always put the browser address in tokens.
@@ -169,7 +170,7 @@ Do not use `docker compose down -v` unless you want to delete **all** data, incl
 - The backend checks signature, issuer, expiry and the issuing client (`azp`). It does not check the token audience (`aud`).
 - Tokens are valid until they expire (minutes) even if the user is deleted or logged out elsewhere.
 - Tokens are kept in memory only, so a page reload triggers a quick redirect to Keycloak and back to restore the session.
-- No account data is stored by the application yet. Linking Keycloak users to application records (using `sub`) is not implemented.
+- The application stores the token's `sub`, first name, last name and email in `Users` on that user's first paper submission (`UserRepository.ensure`). Names and emails are captured from the token at that moment and are not refreshed afterwards, and there is still no account-management API.
 
 A production deployment needs at least: Keycloak in production mode (`start`) with HTTPS and a real hostname, strong credentials from a secret store, a dedicated database role, exact redirect URIs (no wildcards), email verification with a mail server, and an audience check.
 

@@ -32,7 +32,13 @@ def login_required(view):
         except jwt.PyJWTError as error:
             current_app.logger.warning("Token rejected: %s", error)
             return {"error": "Unauthorized"}, 401
-        if claims.get("azp") != config["KEYCLOAK_CLIENT_ID"]:
+        allowed = config.get(
+            "KEYCLOAK_ALLOWED_CLIENTS", config["KEYCLOAK_CLIENT_ID"],
+        )
+        allowed_clients = {
+            client.strip() for client in allowed.split(",") if client.strip()
+        }
+        if claims.get("azp") not in allowed_clients:
             return {"error": "Unauthorized"}, 401
         g.claims = claims
         return view(*args, **kwargs)
