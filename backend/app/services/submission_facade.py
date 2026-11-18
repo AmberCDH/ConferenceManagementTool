@@ -5,12 +5,13 @@ from pathlib import Path
 
 from werkzeug.datastructures import FileStorage
 
+from app.errors import ServiceUnavailable
 from app.models.identity import KeycloakIdentity
 from app.models.paper import CreatePaper, ExtractedMetadata
 from app.models.schema import Paper
 from app.repositories.user_repository import UserRepository
 from app.services.ai_extraction_service import AIExtractionService
-from app.services.ollama_adapter import OllamaError
+from app.services.ollama_adapter import OllamaError, OllamaTimeoutError
 from app.services.paper_service import PaperService
 from app.services.pdf_metadata import merge_metadata
 from app.services.pdf_sandbox import (
@@ -67,6 +68,9 @@ class SubmissionFacade:
 
         try:
             ai_metadata = self.ai_extraction_service.extract_metadata(text)
+        except OllamaTimeoutError as error:
+            logger.warning("AI metadata extraction timed out")
+            raise ServiceUnavailable("AI metadata extraction timed out") from error
         except OllamaError:
             logger.warning("AI metadata extraction failed; falling back to PDF heuristics")
             return fallback

@@ -4,6 +4,7 @@ from werkzeug.datastructures import FileStorage
 
 from app.errors import ValidationError
 from app.models.paper import DIRECTION_CONTROLS
+from app.services.content_screening import screen_pdf_bytes
 
 MAX_PDF_BYTES = 10 * 1024 * 1024
 _SIGNATURE = b"%PDF-"
@@ -24,4 +25,5 @@ def read_pdf_upload(upload: FileStorage) -> bytes:
         raise ValidationError("the PDF must be at most 10 MB")
     if not data.startswith(_SIGNATURE):
         raise ValidationError("the uploaded file is not a valid PDF")
+    screen_pdf_bytes(data)
     return data

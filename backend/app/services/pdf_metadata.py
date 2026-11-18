@@ -7,6 +7,7 @@ from pypdf import PdfReader
 
 from app.errors import ValidationError
 from app.models.paper import ExtractedMetadata, PaperMetadata
+from app.services.content_screening import screen_pdf_text
 
 _MAX_DOCUMENT_PAGES = 100
 _MAX_PAGES = 10
@@ -55,6 +56,10 @@ def _read_metadata_and_text(path: Path) -> tuple[PaperMetadata, str]:
     authors = _clean(getattr(info, "author", None), 255)
 
     raw_text = "\n".join(_page_texts(reader))[:_MAX_TEXT]
+    screen_pdf_text(title)
+    screen_pdf_text(authors)
+    screen_pdf_text(raw_text)
+
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
 
     if title is None and lines:

@@ -1,14 +1,19 @@
 """HTTP adapter for the Ollama generate API."""
 
 import json
+import socket
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DEFAULT_OLLAMA_TIMEOUT = 15.0
+DEFAULT_OLLAMA_TIMEOUT = 300.0
 
 
 class OllamaError(RuntimeError):
     """Raised when Ollama is unreachable or returns an unexpected response."""
+
+
+class OllamaTimeoutError(OllamaError):
+    """Raised when an Ollama request exceeds the configured timeout."""
 
 
 class OllamaAdapter:
@@ -59,7 +64,13 @@ class OllamaAdapter:
         try:
             with urlopen(request, timeout=self.timeout) as response:
                 raw_body = response.read().decode("utf-8")
-        except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError) as error:
+        except (TimeoutError, socket.timeout) as error:
+            raise OllamaTimeoutError("AI metadata extraction timed out") from error
+        except URLError as error:
+            if isinstance(error.reason, (TimeoutError, socket.timeout)):
+                raise OllamaTimeoutError("AI metadata extraction timed out") from error
+            raise OllamaError("could not reach Ollama") from error
+        except (HTTPError, OSError, UnicodeDecodeError) as error:
             raise OllamaError("could not reach Ollama") from error
 
         try:
