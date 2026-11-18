@@ -226,3 +226,9 @@ node_modules/
 .env.*
 !.env.example
 .DS_Store
+
+# Local API client
+bruno/
+
+# SAST output
+semgrep.sarif

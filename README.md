@@ -61,7 +61,7 @@ docker compose exec backend alembic upgrade head
 docker compose exec backend alembic check
 ```
 
-The build includes TypeScript checking. Tests cover API availability, a database query, a database outage and JSON errors. Unit tests use an isolated in-memory SQLite connection; the running start page checks the real PostgreSQL connection.
+The build includes TypeScript checking. Tests cover API availability, a database query, a database outage and JSON errors. CI also runs Semgrep static analysis; see [static analysis](docs/development.md#static-analysis-sast) for the local command and suppression policy. Unit tests use an isolated in-memory SQLite connection; the running start page checks the real PostgreSQL connection.
 
 The current migration creates the five Task 2.1 application tables. See the [database documentation](docs/database.md) for the ERD mapping and PostgreSQL test command. Regular `pytest` runs skip the schema tests unless an isolated test database is configured.
 

@@ -19,6 +19,8 @@ ERD_TABLES = ("Feedback", "Conference", "Submission", "Papers", "Users")
 def require_empty(tables):
     # Lock before checking so another connection cannot insert rows before the drop.
     table_list = ", ".join(f'"{table}"' for table in tables)
+    # Interpolated names come from this module's fixed ERD constants, never request data.
+    # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query
     op.execute(f"LOCK TABLE {table_list} IN ACCESS EXCLUSIVE MODE")
     checks = "\n".join(
         f'''IF EXISTS (SELECT 1 FROM "{table}") THEN
@@ -26,6 +28,7 @@ def require_empty(tables):
         END IF;'''
         for table in tables
     )
+    # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query
     op.execute(f"DO $$ BEGIN\n{checks}\nEND $$")
 
 
