@@ -1,5 +1,8 @@
 """Persistence for papers, mirroring PaperRepository in the class diagram."""
 
+from datetime import datetime
+
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
@@ -17,8 +20,37 @@ class PaperRepository:
         with Session(get_engine(), expire_on_commit=False) as session:
             return session.get(Paper, paper_id)
 
-    def update(self, paper: Paper) -> Paper:
+    def update(
+        self,
+        paper_id: str,
+        changes: dict[str, str | None],
+        updated_at: datetime,
+    ) -> Paper | None:
+        # Write only the supplied fields: merging a detached Paper would copy values
+        # read earlier and could restore fields another edit has since changed.
         with Session(get_engine(), expire_on_commit=False) as session, session.begin():
-            merged = session.merge(paper)
-            session.flush()
-            return merged
+            result = session.execute(
+                update(Paper)
+                .where(Paper.id == paper_id)
+                .values(**changes, updated_at=updated_at),
+            )
+            if result.rowcount == 0:
+                return None
+            return session.get(Paper, paper_id)
+
+    def update_owned(
+        self,
+        paper_id: str,
+        owner: str,
+        changes: dict[str, str | None],
+        updated_at: datetime,
+    ) -> Paper | None:
+        with Session(get_engine(), expire_on_commit=False) as session, session.begin():
+            result = session.execute(
+                update(Paper)
+                .where(Paper.id == paper_id, Paper.user_id == owner)
+                .values(**changes, updated_at=updated_at),
+            )
+            if result.rowcount == 0:
+                return None
+            return session.get(Paper, paper_id)

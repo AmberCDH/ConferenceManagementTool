@@ -11,7 +11,7 @@ from app.models.paper import (
     CreatePaper,
     allowed_fields,
     parse_update_payload,
-    parse_user_id,
+    parse_user,
 )
 from app.models.schema import Paper
 from app.services.submission_facade import SubmissionFacade
@@ -27,7 +27,7 @@ class PaperController:
         if upload is None:
             raise ValidationError("pdf file is required")
         try:
-            reference = self.facade.process_pdf(upload, parse_user_id(requester))
+            reference = self.facade.process_pdf(upload, parse_user(requester))
         except OSError:
             current_app.logger.exception("Could not store an uploaded paper")
             raise ServerError("could not store the PDF") from None
@@ -35,7 +35,7 @@ class PaperController:
 
     def extract_metadata(self, payload: object, requester: object):
         reference = _upload_reference(payload)
-        metadata = self.facade.extract_metadata(reference, parse_user_id(requester))
+        metadata = self.facade.extract_metadata(reference, parse_user(requester))
         return metadata.to_dict(), 200
 
     def submit_paper(self, payload: object, claims: Mapping[str, object]):
@@ -43,29 +43,29 @@ class PaperController:
         paper = self.facade.submit(
             CreatePaper.from_payload(payload, identity.subject), identity,
         )
-        return _paper_to_dict(paper), 201
+        return _author_view(paper), 201
 
     def get_paper(self, paper_id: str, requester: object):
-        requester = parse_user_id(requester)
+        requester = parse_user(requester)
         paper = self.facade.find_paper(paper_id)
         if paper is None:
             raise NotFound("paper not found")
         if paper.user_id != requester:
             raise Forbidden("forbidden")
-        return _paper_to_dict(paper), 200
+        return _author_view(paper), 200
 
     def update_metadata(self, paper_id: str, payload: object, requester: object):
         changes = parse_update_payload(payload)
-        requester = parse_user_id(requester)
+        requester = parse_user(requester)
         paper = self.facade.find_paper(paper_id)
         if paper is None:
             raise NotFound("paper not found")
         if paper.user_id != requester:
             raise Forbidden("forbidden")
-        paper = self.facade.update_metadata(paper_id, changes)
+        paper = self.facade.update_metadata(paper_id, requester, changes)
         if paper is None:
             raise NotFound("paper not found")
-        return _paper_to_dict(paper), 200
+        return _author_view(paper), 200
 
 
 def _upload_reference(payload: object) -> str:
@@ -76,7 +76,8 @@ def _upload_reference(payload: object) -> str:
     return reference.strip()
 
 
-def _paper_to_dict(paper: Paper) -> dict[str, object]:
+def _author_view(paper: Paper) -> dict[str, object]:
+    """Serialize a paper for its author. The recorded decision is reviewer-only."""
     return {
         "id": paper.id,
         "userId": paper.user_id,
@@ -86,7 +87,6 @@ def _paper_to_dict(paper: Paper) -> dict[str, object]:
         "summary": paper.summary,
         "conclusion": paper.conclusion,
         "authors": paper.authors,
-        "desicion": paper.decision,
         "createdAt": f"{paper.created_at.isoformat()}Z",
         "updatedAt": f"{paper.updated_at.isoformat()}Z",
     }

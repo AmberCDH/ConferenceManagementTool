@@ -29,13 +29,15 @@ class SubmissionFacade:
         return self.paper_service.create_paper(create)
 
     def submit(self, create: CreatePaper, identity: KeycloakIdentity) -> Paper:
-        # The storage check keeps invalid uploads from creating user rows.
-        self.storage.owned_path(create.pdf, create.user_id)
+        path = self.storage.owned_path(create.pdf, create.user_id)
+        extract_pdf_metadata(path)
         self.user_repository.ensure(identity)
         return self.create_submission(create)
 
-    def update_metadata(self, paper_id: str, changes: dict[str, str | None]) -> Paper | None:
-        return self.paper_service.update_paper(paper_id, changes)
+    def update_metadata(
+        self, paper_id: str, owner: str, changes: dict[str, str | None],
+    ) -> Paper | None:
+        return self.paper_service.update_paper(paper_id, owner, changes)
 
     def find_paper(self, paper_id: str) -> Paper | None:
         return self.paper_service.repository.find_by_id(paper_id)

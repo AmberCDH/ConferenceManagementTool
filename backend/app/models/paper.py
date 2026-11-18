@@ -43,7 +43,7 @@ class CreatePaper:
     def from_payload(cls, payload: object, user_id: str) -> "CreatePaper":
         fields = allowed_fields(payload, CREATE_FIELDS)
         return cls(
-            user_id=parse_user_id(user_id),
+            user_id=parse_user(user_id),
             pdf=_required(fields, "pdf", MAX_PDF_REFERENCE),
             title=_required(fields, "title", MAX_TITLE),
             abstract=_required(fields, "abstract", MAX_LONG_TEXT, multiline=True),
@@ -73,8 +73,8 @@ class PaperMetadata:
         }
 
 
-def parse_user_id(value: object) -> str:
-    """Validate an authenticated user identifier."""
+def parse_user(value: object) -> str:
+    """Validate the authenticated user's subject, never a client-supplied id."""
     return _required({"userId": value}, "userId", MAX_USER_ID)
 
 

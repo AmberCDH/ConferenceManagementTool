@@ -22,7 +22,7 @@ Every paper endpoint requires a Keycloak access token: `Authorization: Bearer <t
 
 1. Upload the PDF with `POST /api/papers/pdf`, multipart field `pdf`.
 2. Extract metadata with `POST /api/papers/extract-metadata` and the returned reference.
-3. Review or change the metadata, then submit with `POST /api/papers`.
+3. Review or change the metadata, then submit with `POST /api/papers`. Submission re-parses the PDF before writing the paper and rejects a damaged file; the submitted fields themselves may come from the author.
 4. Fetch or update the stored paper with `GET` or `PATCH /api/papers/{id}`.
 
 ```sh
@@ -45,7 +45,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
 }' http://localhost:5173/api/papers
 ```
 
-The uploader, extractor and author are the token's `sub`; a payload that includes `userId` is rejected as an unknown field. The first successful submission links that `sub` to a `Users` row built from the token's `given_name`, `family_name` and `email` claims (falling back to `preferred_username` and then the subject), so no separate account call is needed. The uploader of a PDF and the author of the stored paper must match the same subject. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram.
+The uploader, extractor and author are the token's `sub`; a payload that includes `userId` is rejected as an unknown field. The first successful submission links that `sub` to a `Users` row built from the token's `given_name`, `family_name` and `email` claims (falling back to `preferred_username` and then the subject), so no separate account call is needed. The uploader of a PDF and the author of the stored paper must match the same subject. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram. It is stored but not returned to authors: the outcome stays hidden until an authorized release, and no reviewer route exists yet.
 
 ## Response entity
 
@@ -61,13 +61,12 @@ A submitted paper is returned as:
   "summary": null,
   "conclusion": null,
   "authors": "Jane Doe, John Roe",
-  "desicion": "pending",
   "createdAt": "2026-11-12T12:00:00Z",
   "updatedAt": "2026-11-12T12:00:00Z"
 }
 ```
 
-`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `userId`, `pdf` and `desicion` are not writable; reviewer roles will change the decision later.
+`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `userId`, `pdf` and `desicion` are not writable; reviewer roles will change the decision later, and an authorized release will add the decision to the reviewer response.
 
 ## Decision states
 
@@ -90,7 +89,7 @@ New papers start as `pending`. `PaperService.decide()` is the only writer of the
 - Stored files use random UUID names, restrictive permissions and are written atomically under `UPLOAD_DIR`. They are not served as static content.
 - Metadata extraction reads at most 10 pages and 200,000 characters, and rejects documents with more than 100 pages. It uses PDF document metadata first, then heading-based section extraction.
 - Parsing runs in a child process limited to 10 seconds of CPU and 512 MB of address space (`PDF_EXTRACTION_MEMORY_BYTES` overrides the memory limit). Failures, crashes and timeouts return the same generic error, so parser diagnostics stay server-side.
-- A file with a valid signature but an unreadable body is stored and then rejected by metadata extraction with 400 `could not read the uploaded PDF`.
+- A file with a valid signature but an unreadable body is stored, but metadata extraction and submission both reject it with 400 `could not read the uploaded PDF`, and no paper row is written. A scanned PDF with no text layer still submits: extraction returns empty fields and the author supplies the metadata manually.
 - The API returns JSON errors with an `error` field. Invalid input returns 400, a database constraint violation returns a generic 422, and an unknown paper returns 404. The backend log names the violated constraint. Unknown-field errors list at most three shortened names.
 - The uploader is the token's `sub`; the client cannot choose it. `GET` and `PATCH` return `403` for a different authenticated user. Assigned-reviewer access and authorized downloads are still pending.
 

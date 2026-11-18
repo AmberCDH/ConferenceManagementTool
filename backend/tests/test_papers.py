@@ -1,6 +1,7 @@
 import re
 import stat
 import subprocess
+from datetime import datetime
 from io import BytesIO
 
 import pytest
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import ValidationError
 from app.models import Paper, User
+from app.repositories.paper_repository import PaperRepository
 from app.services import pdf_sandbox
 from app.services.paper_service import PaperService
 from app.services.pdf_storage import PdfStorage
@@ -116,7 +118,8 @@ def test_paper_submission_flow(app, client):
     assert paper["pdf"] == pdf
     assert paper["summary"] == "A short summary."
     assert paper["authors"] == "Jane Doe, John Roe"
-    assert paper["desicion"] == "pending"
+    assert "desicion" not in paper
+    assert _papers(app)[0].decision == "pending"
     assert paper["createdAt"].endswith("Z")
     assert paper["updatedAt"].endswith("Z")
 
@@ -127,7 +130,7 @@ def test_paper_submission_flow(app, client):
     response = client.patch(f"/api/papers/{paper['id']}", json={"title": "Updated title"})
     assert response.status_code == 200
     assert response.json["title"] == "Updated title"
-    assert response.json["desicion"] == "pending"
+    assert "desicion" not in response.json
     assert response.json["abstract"] == paper["abstract"]
     assert response.json["createdAt"] == paper["createdAt"]
 
@@ -233,6 +236,44 @@ def test_submit_requires_the_uploader(app, client, other_client):
     assert response.status_code == 400
     assert response.json == {"error": "the uploaded PDF was not found"}
     assert _papers(app) == []
+
+
+@pytest.mark.parametrize(("filename", "content"), [
+    ("garbage.pdf", b"%PDF-1.7\nthis body is not a PDF"),
+    (
+        "truncated.pdf",
+        b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\n",
+    ),
+])
+def test_submit_rejects_a_corrupt_pdf_without_saving_a_paper(app, client, filename, content):
+    client.environ_base["HTTP_AUTHORIZATION"] = "Bearer new-user"
+    upload = _upload_bytes(client, content, filename)
+    assert upload.status_code == 201
+
+    response = client.post("/api/papers", json=_create_payload(upload.json["pdf"]))
+    assert response.status_code == 400
+    assert response.json == {"error": "could not read the uploaded PDF"}
+    assert _papers(app) == []
+    with Session(app.extensions["db_engine"]) as session:
+        assert session.get(User, "new-user") is None
+
+
+def test_submit_accepts_a_scanned_pdf_with_manual_metadata(app, client):
+    upload = _upload_bytes(client, _pdf_document([[]]), "scan.pdf")
+    assert upload.status_code == 201
+
+    response = client.post("/api/papers", json=_create_payload(
+        upload.json["pdf"],
+        title="Scanned paper",
+        abstract="Typed abstract",
+        authors="Jane Doe",
+    ))
+    assert response.status_code == 201
+    assert response.json["title"] == "Scanned paper"
+    assert response.json["abstract"] == "Typed abstract"
+    assert response.json["authors"] == "Jane Doe"
+    assert len(_papers(app)) == 1
 
 
 def test_submit_rejects_a_client_supplied_user_id(app, client):
@@ -385,6 +426,41 @@ def test_author_cannot_edit_another_authors_paper(client, other_client):
     assert response.status_code == 403
     assert response.json == {"error": "forbidden"}
     assert client.get(f"/api/papers/{paper['id']}").json["title"] == "Author one"
+
+
+def test_update_is_scoped_to_the_owner_in_the_write(app, client):
+    paper = _submitted_paper(client)
+    with app.app_context():
+        service = PaperService(PaperRepository())
+        assert service.update_paper(paper["id"], "user-2", {"title": "Hijacked"}) is None
+        assert service.update_paper("missing", "user-1", {"title": "Revised"}) is None
+        updated = service.update_paper(paper["id"], "user-1", {"title": "Revised"})
+    assert updated is not None
+    assert updated.title == "Revised"
+    assert updated.updated_at.isoformat() + "Z" != paper["updatedAt"]
+    assert client.get(f"/api/papers/{paper['id']}").json["title"] == "Revised"
+
+
+def test_edits_to_different_fields_are_both_kept(app, client):
+    paper = _submitted_paper(client)
+    with app.app_context():
+        repository = PaperRepository()
+        title_edit = repository.find_by_id(paper["id"])
+        abstract_edit = repository.find_by_id(paper["id"])
+        assert title_edit is not None and abstract_edit is not None
+
+        # Both requests read the paper before either write lands.
+        repository.update(
+            title_edit.id, {"title": "Revised title"}, datetime(2026, 1, 2),
+        )
+        repository.update(
+            abstract_edit.id, {"abstract": "Revised abstract"}, datetime(2026, 1, 2),
+        )
+
+        stored = repository.find_by_id(paper["id"])
+        assert stored is not None
+        assert stored.title == "Revised title"
+        assert stored.abstract == "Revised abstract"
 
 
 RTLO = "\u202e"
