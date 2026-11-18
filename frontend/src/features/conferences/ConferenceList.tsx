@@ -2,16 +2,7 @@ import { useEffect, useState } from 'react';
 import ConferenceForm from './ConferenceForm';
 import { ConferenceRequestError, getConferences } from './conferenceApi';
 import type { Conference, ConferenceCatalog } from './conferenceApi';
-
-const deadlineFormat = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'UTC',
-  timeZoneName: 'short',
-});
+import { formatConferenceDeadline } from './deadlines';
 
 type ConferenceListProps = {
   selectedId?: string;
@@ -88,7 +79,7 @@ function ConferenceDetails({ conference, showSubmissionLink = false }: {
     <div className="conference-details">
       <h3>{conference.name}</h3>
       <p className="conference-description">{conference.description}</p>
-      <p>Submission deadline <time dateTime={conference.submissionDeadline}>{deadlineFormat.format(deadline)}</time></p>
+      <p>Submission deadline <time dateTime={conference.submissionDeadline}>{formatConferenceDeadline(deadline)}</time></p>
       {submissionsOpen && showSubmissionLink && (
         <a href={'#submissions?conference=' + encodeURIComponent(conference.id)}
           aria-label={'Go to submissions for ' + conference.name}>

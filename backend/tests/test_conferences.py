@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app import create_app
 from app.db import Base
 from app.models import Conference, User
+from app.routes import conferences
 
 ENDPOINT = "/api/conferences"
 CHAIR = {
@@ -131,6 +132,24 @@ def test_review_deadline_must_be_strictly_later(app, details, difference):
     assert response.json["fields"]["reviewDeadline"] == (
         "The review deadline must be later than the submission deadline."
     )
+    assert client.get(ENDPOINT).json["conferences"] == []
+
+
+def test_deadline_is_still_checked_when_the_post_arrives(app, details, monkeypatch):
+    class RequestTime(datetime):
+        @classmethod
+        def now(cls, tz):
+            return datetime(2028, 2, 9, 13, 32, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(conferences, "datetime", RequestTime)
+    details["submissionDeadline"] = "2028-02-09T14:30:00+01:00"
+    details["reviewDeadline"] = "2028-02-09T15:00:00+01:00"
+    client = app.test_client()
+
+    response = client.post(ENDPOINT, json=details)
+
+    assert response.status_code == 400
+    assert response.json["fields"] == {"submissionDeadline": "The deadline must be in the future."}
     assert client.get(ENDPOINT).json["conferences"] == []
 
 
