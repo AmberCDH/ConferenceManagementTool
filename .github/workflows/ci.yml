@@ -77,6 +77,10 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Test
+        working-directory: frontend
+        run: npm test
+
   sast:
     name: SAST (Semgrep)
     runs-on: ubuntu-latest
