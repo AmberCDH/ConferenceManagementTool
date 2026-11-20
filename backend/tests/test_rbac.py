@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 from flask import g
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import create_app
@@ -12,6 +13,11 @@ from app.auth.rbac import (
     require_author,
     require_chair,
     require_reviewer,
+    ROLE_AUTHOR, 
+    ROLE_CHAIR, 
+    ROLE_REVIEWER, 
+    assign_role, 
+    user_has_role
 )
 from app.db import Base, get_engine
 from app.models.schema import Conference, Feedback, Paper, Role, Submission, User, UserRole
@@ -138,6 +144,52 @@ def test_reviewer_access(app):
         assert can_access_review(session, "u-reviewer", "conf-2", "paper-1") is False
         # Wrong user
         assert can_access_review(session, "u-author", "conf-1", "paper-1") is False
+
+# --- Assign_role() Tests ---
+
+def test_assign_role_grants_new_role(app):
+    with app.app_context(), Session(get_engine()) as session:
+        assert user_has_role(session, "u-norole", ROLE_CHAIR) is False
+
+        assign_role(session, "u-norole", ROLE_CHAIR)
+        session.commit()
+
+        assert user_has_role(session, "u-norole", ROLE_CHAIR) is True
+
+
+def test_assign_role_is_idempotent(app):
+    """Calling assign_role twice for the same user+role must not raise IntegrityError or duplicate rows."""
+    with app.app_context(), Session(get_engine()) as session:
+        assign_role(session, "u-chair", ROLE_CHAIR)
+        assign_role(session, "u-chair", ROLE_CHAIR)
+        session.commit()
+
+        count = session.scalar(
+            select(func.count(UserRole.id)).where(
+                UserRole.user_id == "u-chair",
+                UserRole.role_id == ROLE_CHAIR,
+            )
+        )
+        assert count == 1
+
+
+def test_assign_role_supports_multiple_roles_per_user(app):
+    with app.app_context(), Session(get_engine()) as session:
+        assign_role(session, "u-author", ROLE_REVIEWER)
+        session.commit()
+
+        assert user_has_role(session, "u-author", ROLE_AUTHOR) is True
+        assert user_has_role(session, "u-author", ROLE_REVIEWER) is True
+
+
+def test_assign_role_respects_caller_rollback(app):
+    """assign_role must not commit on its own so failed route transactions roll back cleanly."""
+    with app.app_context(), Session(get_engine()) as session:
+        assign_role(session, "u-norole", ROLE_REVIEWER)
+        session.rollback()
+
+    with app.app_context(), Session(get_engine()) as session:
+        assert user_has_role(session, "u-norole", ROLE_REVIEWER) is False
 
 
 # --- Decorator HTTP Tests ---
