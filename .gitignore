@@ -234,3 +234,8 @@ bruno/
 
 # SAST output
 semgrep.sarif
+.vscode/settings.json
+compose.override.yaml
+.env.example
+
+.idea
