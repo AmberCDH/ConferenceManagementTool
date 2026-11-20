@@ -455,7 +455,7 @@
   "requiredCredentials": [
     "password"
   ],
-  "passwordPolicy": "passwordHistory(3) and length(8) and notUsername(undefined) and notEmail(undefined) and notContainsUsername(undefined) and specialChars(1) and upperCase(1) and lowerCase(1) and digits(1)",
+  "passwordPolicy": "passwordHistory(3) and length(8) and notUsername and notEmail and specialChars(1) and upperCase(1) and lowerCase(1) and digits(1)",
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA1",
   "otpPolicyInitialCounter": 0,
