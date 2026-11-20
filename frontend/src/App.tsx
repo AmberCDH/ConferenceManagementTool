@@ -4,6 +4,7 @@ import ConferenceList from './features/conferences/ConferenceList';
 import HomePage from './features/home/HomePage';
 import { keycloak } from './auth';
 import WhoAmI from './features/auth/WhoAmI';
+import SubmissionPage from './features/submissions/SubmissionPage';
 
 const sections = [
   {
@@ -100,16 +101,18 @@ export default function App() {
 
       <main className="frame">
         {section ? (
-          <section className="feature-page" aria-labelledby="page-title">
-            <a className="back-link" href="#home">← Back to home</a>
-            <h1 id="page-title">{section.name}</h1>
-            <p className="intro">{section.description}</p>
-            {section.id === 'conferences' && <ConferenceList />}
-            <div className="feature-plan">
-              <h2>Planned features</h2>
-              <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
-            </div>
-          </section>
+          section.id === 'submissions' ? <SubmissionPage /> : (
+            <section className="feature-page" aria-labelledby="page-title">
+              <a className="back-link" href="#home">← Back to home</a>
+              <h1 id="page-title">{section.name}</h1>
+              <p className="intro">{section.description}</p>
+              {section.id === 'conferences' && <ConferenceList />}
+              <div className="feature-plan">
+                <h2>Planned features</h2>
+                <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+              </div>
+            </section>
+          )
         ) : (
           <HomePage sections={sections} />
         )}

@@ -94,3 +94,17 @@ New papers start as `pending`. `PaperService.decide()` is the only writer of the
 - The uploader is the token's `sub`; the client cannot choose it. `GET` and `PATCH` return `403` for a different authenticated user. Assigned-reviewer access and authorized downloads are still pending.
 
 `CreatePaper.authors` is stored in the nullable `Papers.authors` column added by migration `0003`; the original Task 2.1 table did not include it.
+
+## Frontend workflow
+
+`frontend/src/features/submissions/` implements the submission wizard behind the **Submissions** tab (`#submissions`). The page keeps the choice of file, the upload reference and the metadata fields, and walks through five screens:
+
+1. **Submit a Paper** – drop zone or file picker. The chosen file is validated client-side for the `.pdf` extension and the 10 MB limit; `Next` starts the upload.
+2. **Processing Your Paper** – upload and extraction run in sequence with a phase stepper. `Cancel` aborts the in-flight request with an `AbortController`.
+3. **Review Extracted Information** – read-only view of the extracted fields; `Continue` opens the editor.
+4. **Edit Paper Details** – tabbed form (General, Authors, Abstract & Summary, Additional Info) beside a PDF preview. Title and abstract are required; limits mirror `backend/app/models/paper.py`. An empty optional field is sent as `null`.
+5. **Paper Submitted Successfully** – shows the new paper id and submission time.
+
+All requests use `apiFetch`, so they carry the Keycloak token, and the page asks the user to log in when `keycloak.authenticated` is false. The API calls live in `paperApi.ts`: `uploadPdf` (`POST /api/papers/pdf`), `extractMetadata` (`POST /api/papers/extract-metadata`) and `submitPaper` (`POST /api/papers`). Errors are read from the JSON `error` field and shown inline.
+
+Reusable components are in `frontend/src/components/`: `Button`, `Field` (`TextField`, `TextAreaField`), `Tabs`, `Notice`, `FileDrop`, `ProgressSteps` and `Icon`. Their styles are in the paper submission block of `frontend/src/styles.css`.
