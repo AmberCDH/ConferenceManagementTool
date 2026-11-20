@@ -23,6 +23,13 @@ class ValidationError(ApiError):
     status_code = 400
 
 
+class Unauthorized(ApiError):
+    status_code = 401
+
+    def __init__(self, message: str = "Unauthorized"):
+        super().__init__(message)
+
+
 class Forbidden(ApiError):
     status_code = 403
 

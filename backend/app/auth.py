@@ -4,6 +4,8 @@ import jwt
 from flask import current_app, g, request
 from jwt import PyJWKClient
 
+from app.errors import Unauthorized
+
 
 @lru_cache
 def _jwks_client(url: str) -> PyJWKClient:
@@ -18,7 +20,7 @@ def login_required(view):
         config = current_app.config
         header = request.headers.get("Authorization", "")
         if not header.startswith("Bearer "):
-            return {"error": "Unauthorized"}, 401
+            raise Unauthorized()
         token = header[len("Bearer "):]
         try:
             key = _jwks_client(config["KEYCLOAK_JWKS_URL"]).get_signing_key_from_jwt(token).key
@@ -31,7 +33,7 @@ def login_required(view):
             )
         except jwt.PyJWTError as error:
             current_app.logger.warning("Token rejected: %s", error)
-            return {"error": "Unauthorized"}, 401
+            raise Unauthorized() from error
         allowed = config.get(
             "KEYCLOAK_ALLOWED_CLIENTS", config["KEYCLOAK_CLIENT_ID"],
         )
@@ -39,7 +41,7 @@ def login_required(view):
             client.strip() for client in allowed.split(",") if client.strip()
         }
         if claims.get("azp") not in allowed_clients:
-            return {"error": "Unauthorized"}, 401
+            raise Unauthorized()
         g.claims = claims
         return view(*args, **kwargs)
 

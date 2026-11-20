@@ -21,6 +21,7 @@ from jwt.exceptions import PyJWKClientConnectionError
 from app import auth
 from app.auth import login_required
 from app.config import settings
+from app.errors import ErrorHandler
 from app.routes.me import bp as me_bp
 
 ISSUER = "http://localhost:8080/realms/cmt"
@@ -127,6 +128,7 @@ def client(keycloak_keys):
         return {"sub": g.claims["sub"]}
 
     app.register_blueprint(me_bp)
+    ErrorHandler(app)
     return app.test_client()
 
 
