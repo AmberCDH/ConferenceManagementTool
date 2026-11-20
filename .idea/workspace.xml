@@ -4,6 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
+    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="small bug fix: user register">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/infra/keycloak/import/cmt-realm.json" beforeDir="false" afterPath="$PROJECT_DIR$/infra/keycloak/import/cmt-realm.json" afterDir="false" />
+    </list>
     <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
     </list>
@@ -15,7 +19,7 @@
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="main" />
+        <entry key="$PROJECT_DIR$" value="feature/auth" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -37,23 +41,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000000000016" />
-      <entry key="MS500" value="1.0015212606727997" />
-      <entry key="S2" value="1.4317508769881002" />
-      <entry key="S5" value="3.2840679572236806" />
-      <entry key="S10" value="6.040301064964392" />
-      <entry key="S30" value="11.268113411196671" />
-      <entry key="S60" value="14.23931381292994" />
-      <entry key="M2" value="18.41905476124828" />
-      <entry key="M5" value="26.06962811531197" />
-      <entry key="M10" value="32.77607151658122" />
-      <entry key="M15" value="38.29075884986086" />
-      <entry key="M30" value="54.119077907976255" />
-      <entry key="H1" value="78.13047430147797" />
-      <entry key="H2" value="112.54885557193751" />
-      <entry key="H4" value="167.87554382404062" />
-      <entry key="D1" value="304.89769278746724" />
-      <entry key="W1" value="347.9532055136152" />
+      <entry key="MS100" value="1.0000200324784563" />
+      <entry key="MS500" value="1.1475769317465867" />
+      <entry key="S2" value="2.0074494421063167" />
+      <entry key="S5" value="2.515761673120746" />
+      <entry key="S10" value="2.7402699163933755" />
+      <entry key="S30" value="2.912386980062041" />
+      <entry key="S60" value="3.0991579205076407" />
+      <entry key="M2" value="4.228237756010914" />
+      <entry key="M5" value="9.057013518578039" />
+      <entry key="M10" value="17.710257450985985" />
+      <entry key="M15" value="25.692902024770124" />
+      <entry key="M30" value="45.9317864357079" />
+      <entry key="H1" value="74.94937554997401" />
+      <entry key="H2" value="114.08114334304196" />
+      <entry key="H4" value="172.8658159734125" />
+      <entry key="D1" value="317.50977767914964" />
+      <entry key="W1" value="363.399167634262" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -62,36 +66,36 @@
       <entry key="S5" value="0.0" />
       <entry key="S10" value="0.0" />
       <entry key="S30" value="0.0" />
-      <entry key="S60" value="3.0947835498180916E-174" />
-      <entry key="M2" value="1.7591996901483626E-87" />
-      <entry key="M5" value="1.9866714740882735E-35" />
-      <entry key="M10" value="4.457209299649594E-18" />
-      <entry key="M15" value="2.7083743076574276E-12" />
-      <entry key="M30" value="1.6457139203571896E-6" />
-      <entry key="H1" value="0.0012828538187795164" />
-      <entry key="H2" value="0.035816948764230576" />
-      <entry key="H4" value="0.1892536624856441" />
-      <entry key="D1" value="0.7577176124422769" />
-      <entry key="W1" value="0.9611402591757758" />
+      <entry key="S60" value="3.923347637843502E-181" />
+      <entry key="M2" value="6.263663175685219E-91" />
+      <entry key="M5" value="8.29337605168784E-37" />
+      <entry key="M10" value="9.10679748961614E-19" />
+      <entry key="M15" value="9.39529568881682E-13" />
+      <entry key="M30" value="9.69293334796894E-7" />
+      <entry key="H1" value="9.845269599136894E-4" />
+      <entry key="H2" value="0.03137717259272563" />
+      <entry key="H4" value="0.17713602849992194" />
+      <entry key="D1" value="0.7494071239255783" />
+      <entry key="W1" value="0.9596271912846959" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9526379980439388" />
-      <entry key="MS500" value="0.991850952750776" />
-      <entry key="S2" value="1.4282786120058018" />
-      <entry key="S5" value="3.2803385951403228" />
-      <entry key="S10" value="6.0351006781001395" />
-      <entry key="S30" value="11.262346511694684" />
-      <entry key="S60" value="14.235118072522374" />
-      <entry key="M2" value="18.41637727955664" />
-      <entry key="M5" value="26.06828298925873" />
-      <entry key="M10" value="32.77528262908341" />
-      <entry key="M15" value="38.290160466583714" />
-      <entry key="M30" value="54.118676689867165" />
-      <entry key="H1" value="78.13148311981139" />
-      <entry key="H2" value="112.58448628042949" />
-      <entry key="H4" value="168.06466335910724" />
-      <entry key="D1" value="305.65537008701835" />
-      <entry key="W1" value="348.9143391840633" />
+      <entry key="MS100" value="0.9526570814975972" />
+      <entry key="MS500" value="1.1364497538131801" />
+      <entry key="S2" value="2.0024382323416443" />
+      <entry key="S5" value="2.5132231739600375" />
+      <entry key="S10" value="2.738882262020688" />
+      <entry key="S30" value="2.9118898251941667" />
+      <entry key="S60" value="3.0988234419277725" />
+      <entry key="M2" value="4.227843088688341" />
+      <entry key="M5" value="9.056565288995715" />
+      <entry key="M10" value="17.709816655816546" />
+      <entry key="M15" value="25.692483674121465" />
+      <entry key="M30" value="45.9314307218823" />
+      <entry key="H1" value="74.95008617289801" />
+      <entry key="H2" value="114.11232453732477" />
+      <entry key="H4" value="173.04280978706092" />
+      <entry key="D1" value="318.2591421158992" />
+      <entry key="W1" value="364.35878784392565" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -110,10 +114,11 @@
   &quot;keyToString&quot;: {
     &quot;JavaScript Debug.index.html.executor&quot;: &quot;Run&quot;,
     &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.test_auth.executor&quot;: &quot;Run&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;#5 on feature/create-paper&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;dev&quot;,
     &quot;git.auto.fetch.suggestion.counter&quot;: &quot;3&quot;,
     &quot;javascript.preferred.runtime.type.id&quot;: &quot;node&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
@@ -134,7 +139,31 @@
   <component name="PyDebuggerOptionsProvider">
     <option name="myDebuggerBackend" value="DEBUGPY" />
   </component>
-  <component name="RunManager" selected="npm.dev">
+  <component name="RunManager" selected="Python.test_auth">
+    <configuration name="test_auth" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="ConferenceManagementTool" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend/tests" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <option name="RUN_TOOL" value="" />
+      <option name="RUN_AS_SCRIPT" value="false" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/tests/test_auth.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
     <configuration name="build" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
       <package-json value="$PROJECT_DIR$/frontend/package.json" />
       <command value="run" />
@@ -178,6 +207,7 @@
     <recent_temporary>
       <list>
         <item itemvalue="npm.dev" />
+        <item itemvalue="Python.test_auth" />
         <item itemvalue="npm.typecheck" />
         <item itemvalue="npm.preview" />
         <item itemvalue="npm.build" />
@@ -268,6 +298,17 @@
       <list>
         <option value="$PROJECT_DIR$/frontend/vite.config.js" />
       </list>
+    </option>
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
     </option>
   </component>
   <component name="VcsManagerConfiguration">
