@@ -1,4 +1,4 @@
-"""PostgreSQL integration tests for the Task 2.1 ERD."""
+"""PostgreSQL integration tests for the Task 2.1 ERD + RBAC schema."""
 
 from datetime import datetime
 import os
@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
-from app.models import Conference, Feedback, Paper, Submission, User
+from app.models import Conference, Feedback, Paper, Role, Submission, User, UserRole
 
 
 @pytest.fixture(scope="module")
@@ -49,8 +49,10 @@ def schema_engine():
 def test_erd_table_and_column_names(schema_engine):
     expected = {
         "Users": ["ID", "firstname", "lastname", "email", "createdAt", "updatedAt"],
-        "Conference": ["ID", "userId", "SubmissionId", "deadline", "website", "title", "description", "createdAt", "updatedAt"],
-        "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt"],
+        "Roles": ["ID", "role"],
+        "UsersRoles": ["ID", "userId", "roleId"],
+        "Conference": ["ID", "userId", "deadline", "website", "title", "description", "createdAt", "updatedAt"],
+        "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt", "conferenceId"],
         "Papers": ["ID", "userId", "pdf", "title", "abstract", "summary", "conclusion", "desicion", "createdAt", "updatedAt"],
         "Feedback": ["ID", "userId", "paperId", "score", "commentary", "createdAt", "updatedAt"],
     }
@@ -63,8 +65,9 @@ def test_erd_table_and_column_names(schema_engine):
 
 def test_erd_foreign_keys(schema_engine):
     expected = {
-        "Conference": {"userId": "Users", "SubmissionId": "Submission"},
-        "Submission": {"userId": "Users", "paperId": "Papers"},
+        "UsersRoles": {"userId": "Users", "roleId": "Roles"},
+        "Conference": {"userId": "Users"},
+        "Submission": {"userId": "Users", "paperId": "Papers", "conferenceId": "Conference"},
         "Papers": {"userId": "Users"},
         "Feedback": {"userId": "Users", "paperId": "Papers"},
     }
@@ -79,23 +82,40 @@ def test_store_linked_erd_records(schema_engine):
     now = datetime(2026, 11, 11, 12)
     timestamps = {"createdAt": now, "updatedAt": now}
     with schema_engine.connect() as connection, connection.begin() as transaction:
+        # Verify seeded roles from 0003 exist
+        seeded_roles = set(connection.scalars(select(Role.role)).all())
+        assert seeded_roles == {"chair", "author", "reviewer"}
+
         connection.execute(User.__table__.insert(), {
             "ID": "user-1", "firstname": "Test", "lastname": "User", "email": "test@example.test", **timestamps,
+        })
+        connection.execute(UserRole.__table__.insert(), {
+            "ID": "ur-1", "userId": "user-1", "roleId": "chair",
+        })
+        connection.execute(Conference.__table__.insert(), {
+            "ID": "conference-1", "userId": "user-1", "deadline": now,
+            "website": "https://example.test", "title": "Test conference", "description": "Test", **timestamps,
         })
         connection.execute(Paper.__table__.insert(), {
             "ID": "paper-1", "userId": "user-1", "pdf": "test.pdf", "title": "Test paper",
             "abstract": "Test abstract", "desicion": "accepted", **timestamps,
         })
         connection.execute(Submission.__table__.insert(), {
-            "ID": "submission-1", "userId": "user-1", "paperId": "paper-1", **timestamps,
-        })
-        connection.execute(Conference.__table__.insert(), {
-            "ID": "conference-1", "userId": "user-1", "SubmissionId": "submission-1", "deadline": now,
-            "website": "https://example.test", "title": "Test conference", "description": "Test", **timestamps,
+            "ID": "submission-1", "userId": "user-1", "paperId": "paper-1",
+            "conferenceId": "conference-1", **timestamps,
         })
         connection.execute(Feedback.__table__.insert(), {
             "ID": "feedback-1", "userId": "user-1", "paperId": "paper-1", "score": 4,
             "commentary": "Test feedback", **timestamps,
         })
-        assert connection.execute(select(Paper.decision, Feedback.score).join(Feedback)).one() == ("accepted", 4)
+        # Verify nullable draft feedback (reviewer assignment before review submission)
+        connection.execute(Feedback.__table__.insert(), {
+            "ID": "feedback-2", "userId": "user-1", "paperId": "paper-1", "score": None,
+            "commentary": None, **timestamps,
+        })
+        assert connection.execute(
+            select(Paper.decision, Feedback.score)
+            .join(Feedback)
+            .where(Feedback.id == "feedback-1")
+        ).one() == ("accepted", 4)
         transaction.rollback()

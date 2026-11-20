@@ -18,8 +18,8 @@ from jwt import PyJWKClient
 from jwt.algorithms import RSAAlgorithm
 from jwt.exceptions import PyJWKClientConnectionError
 
-from app import auth
-from app.auth import login_required
+from app.auth import auth
+from app.auth.auth import login_required
 from app.config import settings
 from app.routes.me import bp as me_bp
 
