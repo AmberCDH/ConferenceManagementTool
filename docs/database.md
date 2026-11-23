@@ -11,7 +11,7 @@ Each table has a `varchar(255)` primary key called `ID` and two timestamp column
 | `Users` | `firstname`, `lastname`, `email` |
 | `Conference` | `userId` → `Users.ID`, `SubmissionId` → `Submission.ID`, `deadline`, `website`, `title`, `description` |
 | `Submission` | `userId` → `Users.ID`, `paperId` → `Papers.ID` |
-| `Papers` | `userId` → `Users.ID`, `pdf`, `title`, `abstract`, `summary`, `conclusion`, `desicion` |
+| `Papers` | `userId` → `Users.ID`, `pdf`, `title`, `abstract`, `summary`, `conclusion`, `authors`, `desicion` |
 | `Feedback` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `score`, `commentary` |
 
 SQL names preserve the ERD's spelling and case, including `Papers.desicion`. The Python model exposes that column as `Paper.decision`. Quote names containing uppercase letters when writing SQL, for example `SELECT "ID" FROM "Users";`.
@@ -31,6 +31,8 @@ docker compose exec backend alembic check
 ```
 
 Revision `0002` replaces the earlier schema with the five ERD tables. It checks that every affected table is empty before dropping any table. If a previous database contains records, the migration stops and leaves the existing data in place. Agree on a data conversion before migrating a populated database.
+
+Revision `0003` adds the nullable `Papers.authors` column used by the paper submission API.
 
 ## Run schema tests
 

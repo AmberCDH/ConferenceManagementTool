@@ -231,6 +231,7 @@ frontend/vite.config.js
 
 # Local API client
 bruno/
+*.bru
 
 # SAST output
 semgrep.sarif

@@ -890,6 +890,19 @@
         "organization",
         "microprofile-jwt"
       ]
+    },
+    {
+      "clientId": "bruno-local",
+      "name": "Bruno local API tests",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [],
+      "webOrigins": []
     }
   ],
   "clientScopes": [

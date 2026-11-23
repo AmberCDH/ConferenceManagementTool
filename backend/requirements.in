@@ -3,3 +3,4 @@ SQLAlchemy>=2.0,<2.1
 psycopg[binary]>=3.2,<4
 alembic>=1.16,<2
 pyjwt[crypto]
+pypdf>=7,<8
