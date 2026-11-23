@@ -91,7 +91,6 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
 .paper-card-sub { margin-top: 6px; color: var(--muted); font-size: .96rem; }
 .paper-card-body { display: flex; flex-direction: column; gap: 18px; padding: 22px 28px 26px; }
 .paper-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 28px; border-top: 1px solid var(--line); background: #fbfcf9; }
-.paper-section-title { font-size: 1.02rem; letter-spacing: -.01em; }
 
 .button {
   display: inline-flex;
@@ -194,11 +193,6 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
 .notice svg { flex: none; margin-top: 1px; }
 .notice-error { border-color: #e6c3bf; background: #fdf3f2; color: #7c322c; }
 
-.tabs { display: flex; gap: 2px; margin-bottom: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.tab { padding: 10px 12px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: .89rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.tab:hover { color: var(--ink); }
-.tab[aria-selected='true'] { color: var(--forest); border-bottom-color: #477c45; }
-.tab-panel:focus-visible { outline: 2px solid #477c45; outline-offset: 8px; border-radius: 4px; }
 
 .field { display: grid; gap: 6px; }
 .field + .field { margin-top: 20px; }
@@ -221,12 +215,6 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
 .pdf-size { color: var(--muted); font-size: .82rem; }
 .pdf-preview .button { width: 100%; margin-top: 16px; }
 
-.paper-details { display: grid; margin: 0; }
-.paper-details > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.paper-details > div:first-child { padding-top: 0; border-top: 0; }
-.paper-details dt { color: var(--muted); font-size: .85rem; font-weight: 650; }
-.paper-details dd { margin: 0; font-size: .93rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.value-empty { color: #8a958e; font-style: italic; }
 
 .submission-done { padding: 30px 32px 34px; text-align: center; }
 .done-illustration { position: relative; display: grid; place-items: center; height: 120px; }
@@ -253,7 +241,6 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
   .file-drop { padding: 32px 16px; }
   .done-summary { grid-template-columns: 1fr; }
   .submission-done { padding: 24px 18px 28px; }
-  .paper-details > div { grid-template-columns: 1fr; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .step.active .step-marker::after { animation: none; border-right-color: currentColor; }

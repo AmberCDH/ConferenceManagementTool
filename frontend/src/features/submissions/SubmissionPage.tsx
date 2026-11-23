@@ -23,7 +23,7 @@ import {
   pdfProblem,
 } from './submission';
 
-type Stage = 'upload' | 'processing' | 'review' | 'edit' | 'done';
+type Stage = 'upload' | 'processing' | 'review' | 'done';
 
 type Phase = 'uploading' | 'extracting';
 
@@ -207,45 +207,19 @@ export default function SubmissionPage() {
         </div>
       )}
 
-      {stage === 'review' && (
+      {stage === 'review' && file && (
         <div className="paper-card">
           <div className="paper-card-head">
             <h1>Review Extracted Information</h1>
-            <p className="paper-card-sub">Please review and edit the extracted metadata before submitting.</p>
+            <p className="paper-card-sub">
+              Please review and correct the extracted metadata before submitting.
+            </p>
           </div>
           <div className="paper-card-body">
             {error && <Notice tone="error">{error}</Notice>}
             <Notice tone="info">
               AI-extracted information may be incomplete or incorrect. Please verify the details.
             </Notice>
-            <h2 className="paper-section-title">Paper Details</h2>
-            <dl className="paper-details">
-              <Detail label="Title" value={fields.title} required />
-              <Detail label="Abstract" value={fields.abstract} required />
-              <Detail label="Authors" value={fields.authors} />
-              <Detail label="Summary" value={fields.summary} />
-              <Detail label="Conclusion" value={fields.conclusion} />
-            </dl>
-          </div>
-          <div className="paper-card-foot">
-            <Button variant="secondary" onClick={changeFile}>
-              <Icon name="arrow-left" size={16} /> Back
-            </Button>
-            <Button onClick={() => { setError(''); setStage('edit'); }}>
-              Continue <Icon name="arrow-right" size={16} />
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {stage === 'edit' && file && (
-        <div className="paper-card">
-          <div className="paper-card-head">
-            <h1>Edit Paper Details</h1>
-            <p className="paper-card-sub">Make any changes to the extracted information.</p>
-          </div>
-          <div className="paper-card-body">
-            {error && <Notice tone="error">{error}</Notice>}
             <PaperDetailsForm
               fields={fields}
               submitting={submitting}
@@ -255,7 +229,7 @@ export default function SubmissionPage() {
                 setFields((current) => ({ ...current, [field]: value }));
                 setError('');
               }}
-              onBack={() => { setError(''); setStage('review'); }}
+              onBack={changeFile}
               onChangeFile={changeFile}
               onSubmit={(values) => void submit(values)}
             />
@@ -301,14 +275,3 @@ export default function SubmissionPage() {
   );
 }
 
-function Detail({ label, value, required = false }: { label: string; value: string; required?: boolean }) {
-  return (
-    <div>
-      <dt>
-        {label}
-        {required && <span className="field-required" aria-hidden="true">*</span>}
-      </dt>
-      <dd>{value.trim() ? value : <span className="value-empty">Not extracted</span>}</dd>
-    </div>
-  );
-}

@@ -41,6 +41,8 @@ export function fieldErrors(fields: PaperFields): FieldErrors {
       errors.title = 'A title is required.';
     } else if (name === 'abstract' && !value) {
       errors.abstract = 'An abstract is required.';
+    } else if (name === 'authors' && !value) {
+      errors.authors = 'At least one author is required.';
     } else if (value.length > LIMITS[name]) {
       errors[name] = `Use at most ${LIMITS[name].toLocaleString()} characters.`;
     }
@@ -54,7 +56,7 @@ export function payloadFrom(fields: PaperFields): PaperPayload {
     abstract: fields.abstract.trim(),
     summary: optional(fields.summary),
     conclusion: optional(fields.conclusion),
-    authors: optional(fields.authors),
+    authors: fields.authors.trim(),
   };
 }
 
