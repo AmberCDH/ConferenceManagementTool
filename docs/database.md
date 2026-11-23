@@ -32,7 +32,7 @@ docker compose exec backend alembic check
 
 Revision `0002` replaces the earlier schema with the five ERD tables. It checks that every affected table is empty before dropping any table. If a previous database contains records, the migration stops and leaves the existing data in place. Agree on a data conversion before migrating a populated database.
 
-Revision `0003` adds the nullable `Papers.authors` column used by the paper submission API.
+Revision `0003` adds the `Papers.authors` column used by the paper submission API. Revision `0004` backfills papers that have no authors with the uploader's account name and makes the column `NOT NULL`; the API also requires a non-empty value on create and rejects clearing it on update. Downgrading `0004` only relaxes the column again and does not undo the backfill.
 
 ## Run schema tests
 

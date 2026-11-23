@@ -30,6 +30,7 @@ def _submit(client) -> str:
         "pdf": upload.json["pdf"],
         "title": "Paper title",
         "abstract": "Paper abstract",
+        "authors": "Jane Doe",
     })
     assert response.status_code == 201
     return response.json["id"]

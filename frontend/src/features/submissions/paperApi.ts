@@ -28,7 +28,7 @@ export type PaperPayload = {
   abstract: string;
   summary: string | null;
   conclusion: string | null;
-  authors: string | null;
+  authors: string;
 };
 
 export class PaperApiError extends Error {
