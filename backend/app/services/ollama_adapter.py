@@ -5,7 +5,7 @@ import socket
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DEFAULT_OLLAMA_TIMEOUT = 300.0
+DEFAULT_OLLAMA_TIMEOUT = 60.0
 
 
 class OllamaError(RuntimeError):

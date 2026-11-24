@@ -25,7 +25,7 @@ services:
       UPLOAD_DIR: /data/papers
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
-      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-15}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-60}
     volumes:
       - ./backend:/app
       - papers:/data/papers

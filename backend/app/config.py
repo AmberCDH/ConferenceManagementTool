@@ -34,5 +34,5 @@ def settings() -> dict:
         ),
         "OLLAMA_BASE_URL": os.environ.get("OLLAMA_BASE_URL", ""),
         "OLLAMA_MODEL": os.environ.get("OLLAMA_MODEL", ""),
-        "OLLAMA_TIMEOUT": float(os.environ.get("OLLAMA_TIMEOUT", "300")),
+        "OLLAMA_TIMEOUT": float(os.environ.get("OLLAMA_TIMEOUT", "60")),
     }
