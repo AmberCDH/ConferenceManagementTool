@@ -2,7 +2,7 @@
 
 A Conference Management Tool (CMT) is used for managing academic conferences. It allows organisers/chairs to manage conferences, authors to submit papers and reviewers to evaluate submissions.
 
-This repository contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. The backend also implements the paper submission workflow: PDF upload, metadata extraction, submission and metadata updates. Conference workflows, authentication and AI are not implemented yet.
+This repository contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. The backend also implements the paper submission workflow: PDF upload, metadata extraction (with optional Ollama AI extraction and heuristic fallback), submission and metadata updates. Conference workflows and authentication are not implemented yet.
 
 ## Start the project
 
@@ -108,7 +108,7 @@ PostgreSQL initializes its credentials when its data volume is first created. Ed
 
 ## Team integration
 
-Keycloak and Ollama are intentionally absent and not required to start this project. See [development notes](docs/development.md) for where teammates can add authentication, AI and application features.
+Keycloak and an Ollama container are intentionally absent and not required to start this project. Optional AI metadata extraction via an external or host Ollama server can be enabled in `.env` — see the [Ollama guide in `docs/papers.md`](docs/papers.md#ollama-ai-metadata-extraction) and [development notes](docs/development.md).
 
 Before adding confidential data, the team needs to implement the access controls described in the project requirements. The paper API is not authenticated, does not verify paper ownership, and must not be exposed publicly in its current form.
 

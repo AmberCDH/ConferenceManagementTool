@@ -799,15 +799,15 @@ def test_process_times_out_after_5_minutes_without_ai_success_and_shows_error(ap
 
     def timed_out_urlopen(request, timeout):
         timeout_used.append(timeout)
-        raise URLError(TimeoutError("timed out after 300 seconds"))
+        raise URLError(TimeoutError("timed out after 60 seconds"))
 
     monkeypatch.setattr("app.services.ollama_adapter.urlopen", timed_out_urlopen)
     response = client.post(
         "/api/papers/extract-metadata",
         json={"pdf": pdf, "userId": "user-1"},
     )
-    # Expects a 5-minute (300s) AI timeout configuration and an HTTP timeout/service error (503/504)
-    assert timeout_used == [300.0]
+    # Expects a 60s AI timeout configuration and an HTTP timeout/service error (503/504)
+    assert timeout_used == [60.0]
     assert response.status_code in (503, 504)
     assert "error" in response.json
 

@@ -63,7 +63,7 @@ Keycloak owns authentication, roles, and permissions. Coordinate the application
 ## Where teammates can integrate
 
 - **Authentication:** add settings in `app/config.py`, reusable API access checks in the backend, and login handling in the frontend. Centralized API calls are the place to attach the agreed credentials. Conference membership and ownership checks must still happen on the backend. No authentication or role implementation is included here.
-- **AI:** introduce a backend module for the Ollama connection and call it from an authorized API route. Keep addresses and model choices configurable, apply timeouts and keep ordinary workflows usable during an AI outage. The browser should not call Ollama directly. No AI dependencies, containers or routes are included here.
+- **AI:** `app/services/ai_extraction_service.py` and `app/services/ollama_adapter.py` connect `POST /api/papers/extract-metadata` to Ollama when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are set in `.env` (with a `60` second default `OLLAMA_TIMEOUT` and automatic fallback to PDF heuristics on connection errors). See [paper submission API](papers.md#ollama-ai-metadata-extraction) for setup details. The browser never calls Ollama directly.
 - **Papers:** the submission API in `app/routes/papers.py` uses `current_app.config["UPLOAD_DIR"]`, validates PDF uploads and stores them under random names. Authentication, paper ownership checks and authorized downloads are still required before exposing it. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 

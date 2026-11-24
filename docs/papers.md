@@ -14,7 +14,7 @@ The paper workflow follows the architecture diagram's layers:
 | `CreatePaper` / `ExtractedMetadata` | `backend/app/models/paper.py` |
 | `Paper` table | `backend/app/models/schema.py` |
 
-The facade delegates to focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes, uploader binding and reference lookup; `ai_extraction_service.py` and `ollama_adapter.py` extract metadata via an LLM when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are configured; `pdf_metadata.py` owns the page and text limits plus the heading heuristics used as a fallback; `pdf_sandbox.py` runs that parsing in a child process with a time and memory limit.
+The facade delegates to focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes, uploader binding and reference lookup; `content_screening.py` screens PDFs, extracted text and metadata fields for executable PDF objects, scripts, URLs and SQL/prompt injection; `ai_extraction_service.py` and `ollama_adapter.py` extract metadata via an LLM when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are configured; `pdf_metadata.py` owns the page and text limits plus the heading heuristics used as a fallback; `pdf_sandbox.py` runs that parsing in a child process with a time and memory limit.
 
 ## Workflow
 
@@ -82,14 +82,61 @@ New papers start as `pending`. `PaperService.decide()` is the only writer of the
 ## Validation and storage
 
 - Uploads must have a `.pdf` filename, start with the `%PDF-` signature, and be at most 10 MB.
+- Uploaded PDF bytes are screened for active executable PDF actions (`/JavaScript`, `/JS`, `/Launch`, `/SubmitForm`, `/ImportData`). Extracted PDF text is screened for HTML/script tags, SQL injection payloads and prompt injection directives, and metadata input fields additionally reject URLs.
 - File names and `userId` values containing Unicode direction controls (for example U+202E, which Windows uses to display a `.exe` as `.pdf`) are rejected.
 - Extracted text is never used to resolve a path: every requester supplies a reference returned by the upload endpoint, and the reference is only valid for the user who uploaded it.
 - Text fields reject control characters. Newlines and tabs are accepted in `abstract`, `summary` and `conclusion` only.
 - Stored files use random UUID names, restrictive permissions and are written atomically under `UPLOAD_DIR`. They are not served as static content.
-- Metadata extraction reads at most 10 pages and 200,000 characters, and rejects documents with more than 100 pages. It uses PDF document metadata first, then heading-based section extraction.
+- Metadata extraction reads at most 10 pages and 200,000 characters, and rejects documents with more than 100 pages or encrypted PDFs. It uses PDF document metadata first, then heading-based section extraction.
 - Parsing runs in a child process limited to 10 seconds of CPU and 512 MB of address space (`PDF_EXTRACTION_MEMORY_BYTES` overrides the memory limit). Failures, crashes and timeouts return the same generic error, so parser diagnostics stay server-side.
 - A file with a valid signature but an unreadable body is stored and then rejected by metadata extraction with 400 `could not read the uploaded PDF`.
 - The API returns JSON errors with an `error` field. Invalid input returns 400, an unknown user returns a generic 422, and an unknown paper returns 404. Unknown-field errors list at most three shortened names.
 - The uploader is checked against the stored upload, but the client still chooses `userId` until Keycloak authentication is wired in. Do not expose these endpoints publicly.
 
 `CreatePaper.authors` is stored in the nullable `Papers.authors` column added by migration `0003`; the original Task 2.1 table did not include it.
+
+## Ollama AI metadata extraction
+
+Metadata extraction (`POST /api/papers/extract-metadata`) always runs the sandboxed PDF parser first to extract heuristic metadata and bounded plain text (up to 10 pages / 200,000 characters; images are ignored). When Ollama is configured, `SubmissionFacade` passes the first 24,000 characters of extracted text to `AIExtractionService` (`OllamaAdapter`) and merges the AI-extracted fields with the heuristic fallback field-by-field.
+
+### Configuration
+
+Configure Ollama in `.env` (copied from `.env.example`):
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `OLLAMA_BASE_URL` | *(empty)* | Base URL of the Ollama server. Leave blank to disable AI extraction and use PDF heuristics only. |
+| `OLLAMA_MODEL` | *(empty)* | Ollama model tag to use (for example `llama3.2:1b` or `qwen2.5:3b`). Both `OLLAMA_BASE_URL` and `OLLAMA_MODEL` must be set to enable AI extraction. |
+| `OLLAMA_TIMEOUT` | `60` | Maximum time in seconds to wait for Ollama's `/api/generate` response before failing with `503`. |
+
+### Running Ollama locally with Docker Compose
+
+1. Install and start [Ollama](https://ollama.com/) on your host machine, then pull a model:
+
+```sh
+ollama pull llama3.2:1b
+```
+
+2. Because the Flask backend runs inside a Docker container, `localhost` inside the container refers to the container itself. Use `host.docker.internal` in `.env` so the backend container can reach Ollama on your host:
+
+```dotenv
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+OLLAMA_MODEL=llama3.2:1b
+OLLAMA_TIMEOUT=60
+```
+
+*(If you run Flask directly on the host outside Docker, use `http://localhost:11434` instead.)*
+
+3. Recreate the backend container so it picks up the updated `.env` values:
+
+```sh
+docker compose up -d backend
+```
+
+### Fallback and timeout behavior
+
+- **Unconfigured (`OLLAMA_BASE_URL` or `OLLAMA_MODEL` empty):** Uses deterministic PDF metadata and heading heuristics only.
+- **Partial AI output or unsafe field:** Each field returned by Ollama is cleaned and screened for scripts, URLs, and SQL/prompt injection. If the LLM omits a field (`null`) or a field fails screening, that field falls back to the heuristic value extracted from the PDF.
+- **Ollama unreachable or invalid JSON:** Logs a warning and falls back cleanly to the PDF heuristic metadata (`200 OK`) so paper submission remains usable during an AI outage.
+- **Timeout (`OLLAMA_TIMEOUT` exceeded):** Returns `503 Service Unavailable` with `{"error": "AI metadata extraction timed out"}`.
+
