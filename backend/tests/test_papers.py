@@ -1059,6 +1059,42 @@ def test_upload_rejects_pdf_with_embedded_javascript_action(app, client):
     assert not app.config["UPLOAD_DIR"].exists()
 
 
+def test_upload_and_extract_accept_academic_pdf_with_open_action_prose_and_math(client):
+    """Benign LaTeX/academic PDFs with /OpenAction, 'select...from...where', and '< input' are accepted."""
+    writer = PdfWriter()
+    writer.add_blank_page(width=612, height=792)
+    writer._root_object[NameObject("/OpenAction")] = DictionaryObject({
+        NameObject("/S"): NameObject("/GoTo"),
+    })
+    buffer = BytesIO()
+    writer.write(buffer)
+    open_action_upload = _upload_bytes(client, buffer.getvalue(), "latex-hyperref.pdf")
+    assert open_action_upload.status_code == 201
+
+    academic_pdf = _pdf_document(
+        [[
+            "Empirical Study of Sample Selection",
+            "Jane Doe",
+            "Abstract",
+            "We select 50 samples from the dataset where p < 0.05 -- see pages 10--15.",
+            "Introduction",
+            "For condition x < input and y < form, where k = 1 and 2 = 2, onLoad = 0.5.",
+            "Conclusion",
+            "Results are consistent.",
+        ]],
+        {"/Title": "Empirical Study of Sample Selection", "/Author": "Jane Doe"},
+    )
+    upload = _upload_bytes(client, academic_pdf, "academic.pdf")
+    assert upload.status_code == 201
+    extracted = client.post(
+        "/api/papers/extract-metadata",
+        json={"pdf": upload.json["pdf"], "userId": "user-1"},
+    )
+    assert extracted.status_code == 200
+    assert "select 50 samples from the dataset where" in extracted.json["abstract"]
+
+
+
 
 def test_ai_extraction_service_calls_ollama_adapter_and_normalizes_output():
     from app.models.paper import PaperMetadata
