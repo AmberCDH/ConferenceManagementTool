@@ -226,13 +226,20 @@ node_modules/
 .env.*
 !.env.example
 .DS_Store
-
-# WebStorm artifact from compiling frontend/vite.config.ts; Vite loads the .ts explicitly.
+# A compiled .js config would shadow vite.config.ts and break the ESM build.
 frontend/vite.config.js
 
-# Bruno collections are local-only.
-*.bru
+# Local API client
 bruno/
+*.bru
+
+# SAST output
+semgrep.sarif
+.vscode/settings.json
+compose.override.yaml
+.env.example
+
+.idea
 
 # AI agent system skills
 skills/

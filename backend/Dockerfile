@@ -5,4 +5,6 @@ COPY requirements.txt requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 COPY . .
 EXPOSE 5000
+# Development-only image; Compose binds the source tree and exposes the port on 127.0.0.1.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["flask", "--app", "app", "run", "--host=0.0.0.0", "--reload"]

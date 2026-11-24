@@ -20,7 +20,7 @@ DIRECTION_CONTROLS = frozenset(
 )
 
 CREATE_FIELDS = frozenset({
-    "userId", "pdf", "title", "abstract", "summary", "conclusion", "authors",
+    "pdf", "title", "abstract", "summary", "conclusion", "authors",
 })
 UPDATE_FIELDS = frozenset({
     "title", "abstract", "summary", "conclusion", "authors",
@@ -41,10 +41,10 @@ class CreatePaper:
     authors: str | None = None
 
     @classmethod
-    def from_payload(cls, payload: object) -> "CreatePaper":
+    def from_payload(cls, payload: object, user_id: str) -> "CreatePaper":
         fields = allowed_fields(payload, CREATE_FIELDS)
         return cls(
-            user_id=_required(fields, "userId", MAX_USER_ID),
+            user_id=parse_user(user_id),
             pdf=_required(fields, "pdf", MAX_PDF_REFERENCE),
             title=_required(fields, "title", MAX_TITLE),
             abstract=_required(fields, "abstract", MAX_LONG_TEXT, multiline=True),
@@ -77,8 +77,8 @@ class PaperMetadata:
 ExtractedMetadata = PaperMetadata
 
 
-def parse_user_id(value: object) -> str:
-    """Validate a user reference supplied by a client."""
+def parse_user(value: object) -> str:
+    """Validate the authenticated user's subject, never a client-supplied id."""
     return _required({"userId": value}, "userId", MAX_USER_ID)
 
 

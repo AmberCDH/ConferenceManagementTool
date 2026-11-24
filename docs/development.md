@@ -58,13 +58,13 @@ For database operations use short-lived SQLAlchemy sessions, for example `with S
 
 The application schema follows the five tables in the Task 2.1 ERD. See the [database documentation](database.md) for the exact table names, relationships, and migration instructions.
 
-Keycloak owns authentication, roles, and permissions. Coordinate the application user mapping with the teammate implementing Keycloak.
+Keycloak owns authentication, roles, and permissions. Paper routes validate bearer tokens with `app/auth.py` and use `g.claims["sub"]` as the author. See [authentication](authentication.md) for the Keycloak service and login flow. User submission links the subject to `Users` through `app/repositories/user_repository.py`; other features that need a user row should call the same `UserRepository.ensure`.
 
 ## Where teammates can integrate
 
-- **Authentication:** add settings in `app/config.py`, reusable API access checks in the backend, and login handling in the frontend. Centralized API calls are the place to attach the agreed credentials. Conference membership and ownership checks must still happen on the backend. No authentication or role implementation is included here.
+- **Authentication:** `app/auth.py` validates Keycloak access tokens, and paper routes derive the author from `g.claims["sub"]`. Paper ownership checks live in `PaperController`. Reviewer roles and conference membership are still pending.
 - **AI:** `app/services/ai_extraction_service.py` and `app/services/ollama_adapter.py` connect `POST /api/papers/extract-metadata` to Ollama when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are set in `.env` (with a `60` second default `OLLAMA_TIMEOUT` and automatic fallback to PDF heuristics on connection errors). See [paper submission API](papers.md#ollama-ai-metadata-extraction) for setup details. The browser never calls Ollama directly.
-- **Papers:** the submission API in `app/routes/papers.py` uses `current_app.config["UPLOAD_DIR"]`, validates PDF uploads and stores them under random names. Authentication, paper ownership checks and authorized downloads are still required before exposing it. The storage volume is not a public static server.
+- **Papers:** the submission API in `app/routes/papers.py` requires a Keycloak token, enforces author-only fetch/edit, validates PDF uploads and stores them under random names. Reviewer access and authorized downloads are still required before exposing it. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 
 ## Dependency updates
@@ -87,6 +87,31 @@ uv pip compile requirements-dev.in --python-version 3.12 --universal --generate-
 ```
 
 Rebuild the backend image afterwards. Both lock files belong in Git. The backend development image includes pytest; a future deployment should install only `requirements.txt` and use a production WSGI server.
+
+## Static analysis (SAST)
+
+CI runs [Semgrep Community Edition](https://semgrep.dev/docs/) on every push and pull request. The engine is LGPL-2.1. The `p/default` and `p/secrets` registry rulesets are free for internal use but are licensed under the Semgrep Rules License, not an OSI license; if the rules must also be open source, use [Opengrep](https://opengrep.dev/) with rules the team maintains (the CLI is compatible).
+
+The scan covers Python, TypeScript/React, Dockerfiles, Compose and GitHub Actions. Error-severity findings fail the `SAST (Semgrep)` job and therefore the image build; warnings are written to the `semgrep-sarif` artifact.
+
+Run the same gate locally with Docker:
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.186.0 \
+  semgrep scan --config p/default --config p/secrets --severity ERROR
+```
+
+Drop `--severity ERROR` to see warnings too. Do not add Semgrep to `requirements*.txt`; CI installs the pinned version from `.github/semgrep-requirements.txt` so the application image stays lean.
+
+Suppress only audited false positives, with the exact rule id and a reason on the preceding line:
+
+```python
+# Interpolated names are fixed constants, never request data.
+# nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+op.execute(f"LOCK TABLE {table_list} IN ACCESS EXCLUSIVE MODE")
+```
+
+Prefer fixing a finding; every suppression needs a reviewable reason. The registry rulesets change over time, so a new rule can surface in a previously green PR.
 
 ## Troubleshooting
 

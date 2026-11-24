@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="used error handlers for auth">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/auth.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/errors.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/errors.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/tests/test_auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/tests/test_auth.py" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_BRANCH_BY_REPOSITORY">
+      <map>
+        <entry key="$PROJECT_DIR$" value="feature/auth" />
+      </map>
+    </option>
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;AmberCDH&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/AmberCDH/ConferenceManagementTool.git&quot;,
+    &quot;accountId&quot;: &quot;eae161b2-ee8f-4953-8b45-3b2fc2a35afc&quot;
+  }
+}</component>
+  <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/frontend/node_modules/vite/dist/node/index.d.ts" root0="SKIP_INSPECTION" />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.0069933178594923" />
+      <entry key="MS500" value="1.4514696131022804" />
+      <entry key="S2" value="3.11778309553814" />
+      <entry key="S5" value="5.169216382659137" />
+      <entry key="S10" value="7.272338096750303" />
+      <entry key="S30" value="10.343088184854686" />
+      <entry key="S60" value="11.551590415489166" />
+      <entry key="M2" value="12.431512971806093" />
+      <entry key="M5" value="14.535872581193397" />
+      <entry key="M10" value="20.033601424710156" />
+      <entry key="M15" value="26.70731827869519" />
+      <entry key="M30" value="46.49149868433684" />
+      <entry key="H1" value="77.3330358575095" />
+      <entry key="H2" value="119.29573982202469" />
+      <entry key="H4" value="180.53483625870808" />
+      <entry key="D1" value="330.9180623398521" />
+      <entry key="W1" value="378.9741950097508" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="0.0" />
+      <entry key="S10" value="0.0" />
+      <entry key="S30" value="0.0" />
+      <entry key="S60" value="3.11243199568586E-186" />
+      <entry key="M2" value="1.7642086032229484E-93" />
+      <entry key="M5" value="7.918081621275563E-38" />
+      <entry key="M10" value="2.813908602153881E-19" />
+      <entry key="M15" value="4.2941115761369973E-13" />
+      <entry key="M30" value="6.552947105033739E-7" />
+      <entry key="H1" value="8.09502755093132E-4" />
+      <entry key="H2" value="0.028451761897870843" />
+      <entry key="H4" value="0.16867650072808135" />
+      <entry key="D1" value="0.7433199068508154" />
+      <entry key="W1" value="0.9585097561533175" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.9461388249434036" />
+      <entry key="MS500" value="1.4332485815845695" />
+      <entry key="S2" value="3.08635219150349" />
+      <entry key="S5" value="5.077681138539607" />
+      <entry key="S10" value="7.1612228625129815" />
+      <entry key="S30" value="10.273939091663603" />
+      <entry key="S60" value="11.511053994166934" />
+      <entry key="M2" value="12.409553016207433" />
+      <entry key="M5" value="14.526605804345309" />
+      <entry key="M10" value="20.028775058450915" />
+      <entry key="M15" value="26.703982386215294" />
+      <entry key="M30" value="46.48967673971944" />
+      <entry key="H1" value="77.33282710332142" />
+      <entry key="H2" value="119.32361677090795" />
+      <entry key="H4" value="180.70317863666122" />
+      <entry key="D1" value="331.66130676924786" />
+      <entry key="W1" value="379.9326930580535" />
+    </decayedShown>
+  </component>
+  <component name="ProblemsViewState">
+    <option name="selectedTabId" value="CurrentFile" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3Lxt1XZNzyfChnGGyCUg1B2MWSS" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;JavaScript Debug.index.html.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.test_auth.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;#5 on feature/create-paper&quot;,
+    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;3&quot;,
+    &quot;javascript.preferred.runtime.type.id&quot;: &quot;node&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_interpreter_path&quot;: &quot;/home/amber/.config/JetBrains/WebStorm2026.3/node/versions/26.13.0/bin/node&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;npm.build.executor&quot;: &quot;Run&quot;,
+    &quot;npm.dev.executor&quot;: &quot;Run&quot;,
+    &quot;npm.preview.executor&quot;: &quot;Run&quot;,
+    &quot;npm.typecheck.executor&quot;: &quot;Run&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;reference.settingsdialog.IDE.editor.colors.com.intellij.openapi.options.colors.pages.CustomColorsPage&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;/home/amber/WebstormProjects/ConferenceManagementTool/frontend/node_modules/typescript/lib&quot;
+  }
+}</component>
+  <component name="PyDebuggerOptionsProvider">
+    <option name="myDebuggerBackend" value="DEBUGPY" />
+  </component>
+  <component name="RunManager" selected="npm.dev">
+    <configuration name="test_auth" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="ConferenceManagementTool" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/backend/tests" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <option name="RUN_TOOL" value="" />
+      <option name="RUN_AS_SCRIPT" value="false" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/backend/tests/test_auth.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
+    <configuration name="build" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="build" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="dev" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="dev" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="preview" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="preview" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <configuration name="typecheck" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="typecheck" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="npm.dev" />
+        <item itemvalue="Python.test_auth" />
+        <item itemvalue="npm.typecheck" />
+        <item itemvalue="npm.preview" />
+        <item itemvalue="npm.build" />
+        <item itemvalue="npm.typecheck" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-WS-263.7307.202" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="" />
+      <created>1794407332936</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1794407332936</updated>
+      <workItem from="1794407334991" duration="360000" />
+      <workItem from="1794475143075" duration="1778000" />
+      <workItem from="1794484863387" duration="610000" />
+      <workItem from="1794485491047" duration="504000" />
+      <workItem from="1794486016230" duration="9897000" />
+      <workItem from="1794561432243" duration="15375000" />
+      <workItem from="1794918838638" duration="160000" />
+      <workItem from="1794993014248" duration="177000" />
+      <workItem from="1794995608844" duration="2960000" />
+      <workItem from="1794998815686" duration="138000" />
+      <workItem from="1794998969955" duration="2303000" />
+    </task>
+    <task id="LOCAL-00001" summary="paper and pdf creation">
+      <option name="closed" value="true" />
+      <created>1794496350494</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1794496350494</updated>
+    </task>
+    <task id="LOCAL-00002" summary="backend port configurable via .env">
+      <option name="closed" value="true" />
+      <created>1794566923682</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1794566923682</updated>
+    </task>
+    <task id="LOCAL-00003" summary="added test for pdf length, type, corruption and Right-to-Left Override (RTLO) - windows &quot;bug&quot;">
+      <option name="closed" value="true" />
+      <created>1794567044659</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1794567044659</updated>
+    </task>
+    <task id="LOCAL-00004" summary="added error handling">
+      <option name="closed" value="true" />
+      <created>1794582687911</created>
+      <option name="number" value="00004" />
+      <option name="presentableId" value="LOCAL-00004" />
+      <option name="project" value="LOCAL" />
+      <updated>1794582687912</updated>
+    </task>
+    <task id="LOCAL-00005" summary="removed arabic for security measures and deleted decision-making from author">
+      <option name="closed" value="true" />
+      <created>1794585204341</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1794585204341</updated>
+    </task>
+    <task id="LOCAL-00006" summary="Added Semgrep in the CI/CD as SAST">
+      <option name="closed" value="true" />
+      <created>1795001208549</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1795001208549</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+    <option name="exactExcludedFiles">
+      <list>
+        <option value="$PROJECT_DIR$/frontend/vite.config.js" />
+      </list>
+    </option>
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="paper and pdf creation" />
+    <MESSAGE value="backend port configurable via .env" />
+    <MESSAGE value="added test for pdf length, type, corruption and Right-to-Left Override (RTLO) - windows &quot;bug&quot;" />
+    <MESSAGE value="added error handling" />
+    <MESSAGE value="removed arabic for security measures and deleted decision-making from author" />
+    <MESSAGE value="Added Semgrep in the CI/CD as SAST" />
+    <option name="LAST_COMMIT_MESSAGE" value="Added Semgrep in the CI/CD as SAST" />
+  </component>
+</project>

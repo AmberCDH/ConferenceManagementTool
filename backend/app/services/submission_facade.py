@@ -6,8 +6,10 @@ from pathlib import Path
 from werkzeug.datastructures import FileStorage
 
 from app.errors import ServiceUnavailable
+from app.models.identity import KeycloakIdentity
 from app.models.paper import CreatePaper, PaperMetadata
 from app.models.schema import Paper
+from app.repositories.user_repository import UserRepository
 from app.services.ai_extraction_service import AIExtractionService
 from app.services.ollama_adapter import OllamaError, OllamaTimeoutError
 from app.services.paper_service import PaperService
@@ -27,21 +29,27 @@ class SubmissionFacade:
         self,
         upload_dir: Path | str,
         paper_service: PaperService | None = None,
+        user_repository: UserRepository | None = None,
         ai_extraction_service: AIExtractionService | None = None,
     ):
         self.storage = PdfStorage(upload_dir)
         self.paper_service = paper_service or PaperService()
+        self.user_repository = user_repository or UserRepository()
         self.ai_extraction_service = ai_extraction_service
 
     def create_submission(self, create: CreatePaper) -> Paper:
         return self.paper_service.create_paper(create)
 
-    def submit(self, create: CreatePaper) -> Paper:
-        self.storage.owned_path(create.pdf, create.user_id)
+    def submit(self, create: CreatePaper, identity: KeycloakIdentity) -> Paper:
+        path = self.storage.owned_path(create.pdf, create.user_id)
+        extract_pdf_metadata(path)
+        self.user_repository.ensure(identity)
         return self.create_submission(create)
 
-    def update_metadata(self, paper_id: str, changes: dict[str, str | None]) -> Paper | None:
-        return self.paper_service.update_paper(paper_id, changes)
+    def update_metadata(
+        self, paper_id: str, owner: str, changes: dict[str, str | None],
+    ) -> Paper | None:
+        return self.paper_service.update_paper(paper_id, owner, changes)
 
     def find_paper(self, paper_id: str) -> Paper | None:
         return self.paper_service.repository.find_by_id(paper_id)

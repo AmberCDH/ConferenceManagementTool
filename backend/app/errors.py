@@ -23,6 +23,17 @@ class ValidationError(ApiError):
     status_code = 400
 
 
+class Unauthorized(ApiError):
+    status_code = 401
+
+    def __init__(self, message: str = "Unauthorized"):
+        super().__init__(message)
+
+
+class Forbidden(ApiError):
+    status_code = 403
+
+
 class NotFound(ApiError):
     status_code = 404
 
@@ -54,7 +65,9 @@ class ErrorHandler:
         return {"error": error.message}, error.status_code
 
     def _integrity_error(self, error: IntegrityError):
-        self.app.logger.warning("Request violated a database constraint")
+        self.app.logger.warning(
+            "Request violated database constraint %s", _constraint(error) or "unknown",
+        )
         return {"error": REQUEST_REJECTED}, 422
 
     def _data_error(self, error: DataError):
@@ -70,3 +83,9 @@ class ErrorHandler:
         response.data = self.app.json.dumps({"error": error.name})
         response.content_type = "application/json"
         return response
+
+
+def _constraint(error: IntegrityError) -> str | None:
+    """The violated constraint name when the database driver exposes it."""
+    diag = getattr(error.orig, "diag", None)
+    return getattr(diag, "constraint_name", None)

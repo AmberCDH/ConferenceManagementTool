@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=24 <25" },
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
@@ -11,6 +13,7 @@
     "preview": "vite preview --config vite.config.ts --host 0.0.0.0"
   },
   "dependencies": {
+    "keycloak-js": "^26.2.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

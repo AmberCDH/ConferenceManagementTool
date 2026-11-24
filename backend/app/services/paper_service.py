@@ -59,18 +59,12 @@ class PaperService:
         target = _next_decision(paper.decision, decision)
         if target == paper.decision:
             return paper
-        paper.decision = target
-        paper.updated_at = _utc_now()
-        return self.repository.update(paper)
+        return self.repository.update(paper_id, {"decision": target}, _utc_now())
 
-    def update_paper(self, paper_id: str, changes: dict[str, str | None]) -> Paper | None:
-        paper = self.repository.find_by_id(paper_id)
-        if paper is None:
-            return None
-        for field, value in changes.items():
-            setattr(paper, field, value)
-        paper.updated_at = _utc_now()
-        return self.repository.update(paper)
+    def update_paper(
+        self, paper_id: str, owner: str, changes: dict[str, str | None],
+    ) -> Paper | None:
+        return self.repository.update_owned(paper_id, owner, changes, _utc_now())
 
 
 def _next_decision(current: str | None, requested: str) -> str:

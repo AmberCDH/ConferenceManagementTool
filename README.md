@@ -2,7 +2,7 @@
 
 A Conference Management Tool (CMT) is used for managing academic conferences. It allows organisers/chairs to manage conferences, authors to submit papers and reviewers to evaluate submissions.
 
-This repository contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. The backend also implements the paper submission workflow: PDF upload, metadata extraction (with optional Ollama AI extraction and heuristic fallback), submission and metadata updates. Conference workflows and authentication are not implemented yet.
+This repository contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. The backend also implements the paper submission workflow: PDF upload, metadata extraction (with optional Ollama AI extraction and heuristic fallback), submission and metadata updates. Conference workflows are not implemented yet. Paper endpoints require a Keycloak bearer token; see the [paper API](docs/papers.md#authorization).
 
 ## Start the project
 
@@ -108,9 +108,9 @@ PostgreSQL initializes its credentials when its data volume is first created. Ed
 
 ## Team integration
 
-Keycloak and an Ollama container are intentionally absent and not required to start this project. Optional AI metadata extraction via an external or host Ollama server can be enabled in `.env` — see the [Ollama guide in `docs/papers.md`](docs/papers.md#ollama-ai-metadata-extraction) and [development notes](docs/development.md).
+Keycloak runs as a Compose service and owns login; see [authentication](docs/authentication.md). An Ollama container is intentionally absent and not required to start this project; optional AI metadata extraction via an external or host Ollama server can be enabled in `.env` — see the [Ollama guide in `docs/papers.md`](docs/papers.md#ollama-ai-metadata-extraction) and [development notes](docs/development.md). Paper endpoints return 401 without a Keycloak token; see the [paper API](docs/papers.md#authorization).
 
-Before adding confidential data, the team needs to implement the access controls described in the project requirements. The paper API is not authenticated, does not verify paper ownership, and must not be exposed publicly in its current form.
+Before adding confidential data, the team needs reviewer roles, assignment checks and authorized downloads. Paper upload, submission, fetch and edit now require authentication and author-only ownership; see the [paper API](docs/papers.md#authorization).
 
 ## Browse the database with pgAdmin
 
