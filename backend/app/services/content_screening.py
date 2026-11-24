@@ -9,8 +9,9 @@ MALICIOUS_PDF_MESSAGE = "the PDF contains potentially malicious content"
 # HTML / XSS / script tags, inline event handlers, and executable URI schemes
 _SCRIPT_OR_HTML_RE = re.compile(
     r"(?is)"
-    r"<\s*/?\s*(?:script|iframe|object|embed|svg|img|style|link|meta|form|input|button|math)\b"
-    r"|(?:\bon(?:error|load|click|mouseover|focus|blur|submit|change|keydown|keyup)\s*=)"
+    r"<(?:script|iframe|object|embed|svg|img|style|link|meta|form|input|button|math)\b[^<>]*>"
+    r"|</\s*(?:script|iframe|object|embed|svg|img|style|link|meta|form|input|button|math)\s*>"
+    r"|(?:\bon(?:error|load|click|mouseover|focus|blur|submit|change|keydown|keyup)\s*=\s*(?:['\"]|[a-zA-Z_$][\w.]*\s*\())"
     r"|(?:(?:javascript|vbscript|data\s*:\s*text/html)\s*:)",
 )
 
@@ -22,11 +23,11 @@ _URL_RE = re.compile(
 # High-confidence SQL injection patterns (avoids false positives on normal prose)
 _SQL_INJECTION_RE = re.compile(
     r"(?is)"
-    r"(?:\bunion\s+(?:all\s+)?select\b)"
-    r"|(?:\bselect\b.{1,120}?\bfrom\b.{1,120}?(?:\bwhere\b|;\s*(?:drop|delete|insert|update|alter)\b|--))"
+    r"(?:\bunion\s+(?:all\s+)?select\b\s+(?:[\w*,]+\s+){1,6}?from\b)"
+    r"|(?:\bselect\b[^;\n]{1,120}?\bfrom\b[^;\n]{1,120}?(?:;\s*(?:drop|delete|insert|update|alter|truncate)\b|\bwhere\b[^;\n]{1,80}?(?:['\"]?\d+['\"]?\s*=\s*['\"]?\d+['\"]?|;\s*--)))"
     r"|(?:;\s*(?:drop|delete|truncate|alter|insert|update)\s+(?:table|from|into|database)\b)"
-    r"|(?:\b(?:drop|truncate)\s+table\b)"
-    r"|(?:\b(?:or|and)\s+['\"]?\d+['\"]?\s*=\s*['\"]?\d+['\"]?)"
+    r"|(?:\b(?:drop|truncate)\s+table\b\s+\w+\s*(?:;|--))"
+    r"|(?:\b(?:or|and)\s+['\"]\d+['\"]\s*=\s*['\"]\d+['\"])"
     r"|(?:['\"];\s*--)",
 )
 
@@ -38,9 +39,10 @@ _PROMPT_INJECTION_RE = re.compile(
     r"|(?:<\|im_start\|>|<\|im_end\|>|\[INST\]|\[/INST\]|<<SYS>>|<</SYS>>)",
 )
 
-# Dangerous active PDF dictionary keys in raw PDF bytes
+# Dangerous active PDF dictionary keys in raw PDF bytes (excludes benign viewer navigation like /OpenAction or /AA)
 _ACTIVE_PDF_OBJECT_RE = re.compile(
-    rb"/(?:JS|JavaScript|Launch|EmbeddedFiles|OpenAction|AA|SubmitForm|ImportData)\b",
+    rb"/(?:JavaScript|Launch|SubmitForm|ImportData)(?=[\s/<(\[])"
+    rb"|/JS\s*(?:\(|<[0-9A-Fa-f]|\d+\s+\d+\s+R\b)",
 )
 
 
