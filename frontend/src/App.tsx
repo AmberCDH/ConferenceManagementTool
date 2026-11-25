@@ -41,9 +41,8 @@ export default function App() {
   const [location, setLocation] = useState(() => window.location.hash.slice(1));
   const [connection, setConnection] = useState<ConnectionState>('checking');
   const [attempt, setAttempt] = useState(0);
-  const [page, query] = location.split('?', 2);
+  const [page] = location.split('?', 2);
   const section = sections.find(({ id }) => id === page);
-  const selectedConference = new URLSearchParams(query).get('conference');
 
   useEffect(() => {
     function onNavigate() {
@@ -109,13 +108,6 @@ export default function App() {
               <h1 id="page-title">{section.name}</h1>
               <p className="intro">{section.description}</p>
               {section.id === 'conferences' && <ConferenceList />}
-              {section.id === 'submissions' && (selectedConference
-                ? <ConferenceList selectedId={selectedConference} />
-                : <p className="feature-plan"><a href="#conferences">Choose a conference to submit to</a></p>)}
-              <div className="feature-plan">
-                <h2>Planned features</h2>
-                <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
-              </div>
               <div className="feature-plan">
                 <h2>Planned features</h2>
                 <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
