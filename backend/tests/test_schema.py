@@ -10,7 +10,9 @@ from sqlalchemy import create_engine, insert, inspect, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
-from app.models import Conference, DecisionAudit, DecisionPaperRevision, Feedback, Paper, Submission, User
+from app.models import (
+    Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Feedback, Paper, Submission, User,
+)
 
 
 @pytest.fixture(scope="module")
@@ -71,6 +73,12 @@ def schema_engine():
                 "0005"
             )
             connection.execute(text('DELETE FROM "Conference" WHERE "ID" = :id'), {"id": "ambiguous"})
+        command.upgrade(config, "0007_conference_deadline_audit")
+        with engine.begin() as connection:
+            connection.execute(ConferenceDeadlineAudit.__table__.insert(), {
+                "ID": "legacy-audit", "conference_id": "legacy", "actor_id": "legacy-chair",
+                "action": "deadlines_updated", "created_at": datetime(2026, 11, 20, 12),
+            })
         command.upgrade(config, "0006_private_decisions")
         with engine.begin() as connection:
             connection.execute(text(
@@ -94,7 +102,13 @@ def schema_engine():
                 ("legacy-submission", "legacy", "accepted"),
                 ("unlinked-submission", None, "pending"),
             ]
+            assert connection.scalar(text("SELECT COUNT(*) FROM conference_deadline_audit")) == 1
             connection.execute(text('DELETE FROM decision_audit'))
+        with pytest.raises(DBAPIError, match="conference deadline audit records exist"):
+            command.downgrade(config, "0006_submission_conference")
+        with engine.begin() as connection:
+            assert connection.scalar(text("SELECT COUNT(*) FROM conference_deadline_audit")) == 1
+            connection.execute(text("DELETE FROM conference_deadline_audit WHERE \"ID\" = 'legacy-audit'"))
             connection.execute(text('DELETE FROM "Submission"'))
             connection.execute(text('DELETE FROM "Conference" WHERE "ID" = :id'), {"id": "legacy"})
             connection.execute(text('DELETE FROM "Papers"'))
@@ -109,6 +123,7 @@ def schema_engine():
 
 def test_erd_table_and_column_names(schema_engine):
     expected = {
+        "conference_deadline_audit": ["ID", "conference_id", "actor_id", "action", "created_at"],
         "decision_audit": ["ID", "actor_id", "submission_id", "action", "created_at", "paper_revision_id"],
         "decision_paper_revision": ["ID", "paper_version", "pdf", "title", "authors", "abstract", "summary", "conclusion"],
         "Users": ["ID", "firstname", "lastname", "email", "createdAt", "updatedAt"],
@@ -135,6 +150,7 @@ def test_erd_table_and_column_names(schema_engine):
 
 def test_erd_foreign_keys(schema_engine):
     expected = {
+        "conference_deadline_audit": {"conference_id": "Conference", "actor_id": "Users"},
         "Conference": {"userId": "Users"},
         "Submission": {
             "userId": "Users", "paperId": "Papers", "conferenceId": "Conference",

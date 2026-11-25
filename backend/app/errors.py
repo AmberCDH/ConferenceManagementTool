@@ -17,9 +17,10 @@ class ApiError(Exception):
 
     status_code = 400
 
-    def __init__(self, message: str):
+    def __init__(self, message: str, *, fields: dict[str, str] | None = None):
         super().__init__(message)
         self.message = message
+        self.fields = fields
 
 
 class ValidationError(ApiError):
@@ -79,7 +80,10 @@ class ErrorHandler:
         app.register_error_handler(HTTPException, self._http_error)
 
     def _api_error(self, error: ApiError):
-        return self._body(error.message, error.status_code), error.status_code
+        body: dict[str, str | dict[str, str]] = dict(self._body(error.message, error.status_code))
+        if error.fields:
+            body["fields"] = error.fields
+        return body, error.status_code
 
     def _integrity_error(self, error: IntegrityError):
         self.app.logger.warning(

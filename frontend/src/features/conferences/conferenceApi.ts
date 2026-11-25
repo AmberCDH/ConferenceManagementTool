@@ -5,6 +5,7 @@ export type Conference = {
   name: string;
   description: string;
   submissionDeadline: string;
+  reviewDeadline?: string | null;
   canViewSubmissions?: boolean;
 };
 
@@ -15,6 +16,7 @@ export type ConferenceCatalog = {
 
 export type ConferenceInput = Pick<Conference, 'name' | 'description' | 'submissionDeadline'>
   & { reviewDeadline: string };
+export type ConferenceDeadlines = Pick<ConferenceInput, 'submissionDeadline' | 'reviewDeadline'>;
 export type ConferenceField = keyof ConferenceInput;
 export type FieldErrors = Partial<Record<ConferenceField, string>>;
 
@@ -59,6 +61,19 @@ export async function createConference(conference: ConferenceInput): Promise<Con
     body: JSON.stringify(conference),
   });
   const data = await readResponse<{ conference: Conference }>(response, 'Could not save the conference.');
+  return data.conference;
+}
+
+export async function updateConferenceDeadlines(
+  conferenceId: string,
+  deadlines: Partial<ConferenceDeadlines>,
+): Promise<Conference> {
+  const response = await apiFetch(endpoint + '/' + encodeURIComponent(conferenceId) + '/deadlines', {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(deadlines),
+  });
+  const data = await readResponse<{ conference: Conference }>(response, 'Could not save the deadlines. Please retry.');
   return data.conference;
 }
 

@@ -73,6 +73,16 @@ class Conference(Base):
     review_deadline: Mapped[datetime | None] = mapped_column("reviewDeadline", DateTime)
 
 
+class ConferenceDeadlineAudit(Base):
+    __tablename__ = "conference_deadline_audit"
+
+    id: Mapped[str] = mapped_column("ID", String(255), primary_key=True)
+    conference_id: Mapped[str] = mapped_column(String(255), ForeignKey("Conference.ID"))
+    actor_id: Mapped[str] = mapped_column(String(255), ForeignKey("Users.ID"))
+    action: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+
+
 class Feedback(Base):
     __tablename__ = "Feedback"
 

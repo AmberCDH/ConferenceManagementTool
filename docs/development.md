@@ -20,6 +20,21 @@ Conference creation and discovery require a Keycloak login. Both routes use `@lo
 
 The Submissions page lets authors choose a conference. It reads the selection from `#submissions?conference=<id>` and sends it with the final paper submission.
 
+### Edit conference deadlines
+
+The owning chair can edit either or both deadlines in the conference list.
+`PATCH /api/conferences/<conference_id>/deadlines` accepts `submissionDeadline`
+and `reviewDeadline` as ISO 8601 timestamps with an offset or `Z`. The server
+checks the resulting pair in UTC and returns field errors when the dates are
+invalid or the review deadline precedes or equals the submission deadline.
+The review deadline can be updated after submissions close.
+
+Flask checks the verified chair role and conference ownership, then locks the
+conference row before applying changes. The deadline update and
+`conference_deadline_audit` insert share a transaction (SR-10). The audit records
+the conference, actor, action and UTC timestamp. An identical retry preserves
+the existing audit event.
+
 ### Chair submission list
 
 The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. Conferences without a chair are excluded from the catalog and cannot receive new submissions. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.

@@ -89,7 +89,18 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
   font-weight: 650;
   cursor: pointer;
 }
-.conference-submit:disabled { opacity: .65; cursor: wait; }
+.conference-submit:disabled,
+.deadline-edit-button:disabled { opacity: .65; cursor: wait; }
+.deadline-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.deadline-edit-button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
 .field-error { color: #a1362d; font-size: .9rem; }
 .conference-details {
   display: grid;

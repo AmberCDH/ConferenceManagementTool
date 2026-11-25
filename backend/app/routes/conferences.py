@@ -12,9 +12,10 @@ from app.db import get_engine
 from app.errors import (
     Conflict, Forbidden, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
 )
-from app.models import Conference, DecisionAudit, DecisionPaperRevision, Paper, Submission, User
+from app.models import Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Paper, Submission, User
 
 bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
+MAX_DEADLINE_REQUEST_BYTES = 4 * 1024
 
 
 @bp.get("")
@@ -56,10 +57,9 @@ def create_conference():
     now = datetime.now(UTC).replace(tzinfo=None)
     name = _required_text(payload, "name", errors)
     description = _required_text(payload, "description", errors)
-    submission_deadline = _deadline(payload, "submissionDeadline", now, errors)
-    review_deadline = _deadline(payload, "reviewDeadline", now, errors)
-    if submission_deadline and review_deadline and review_deadline <= submission_deadline:
-        errors["reviewDeadline"] = "The review deadline must be later than the submission deadline."
+    submission_deadline = _deadline(payload, "submissionDeadline", errors, after=now)
+    review_deadline = _deadline(payload, "reviewDeadline", errors, after=now)
+    _validate_deadline_order(submission_deadline, review_deadline, errors)
     if errors or submission_deadline is None or review_deadline is None:
         return {"error": "Check the highlighted fields.", "fields": errors}, 400
 
@@ -81,9 +81,68 @@ def create_conference():
         )
         session.add(conference)
         result = _conference_summary(conference, chair_id)
-        result["reviewDeadline"] = _utc_string(review_deadline)
 
     return {"conference": result}, 201
+
+
+@bp.patch("/<conference_id>/deadlines")
+@with_error_reference
+@login_required
+def update_conference_deadlines(conference_id: str):
+    claims = g.claims
+    if not _has_chair_role(claims):
+        raise Forbidden("Only chairs can update conference deadlines.")
+
+    request_limit = request.max_content_length
+    if request_limit is None or request_limit > MAX_DEADLINE_REQUEST_BYTES:
+        request.max_content_length = MAX_DEADLINE_REQUEST_BYTES
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not payload or payload.keys() - {"submissionDeadline", "reviewDeadline"}:
+        raise ValidationError("Provide submissionDeadline, reviewDeadline, or both.")
+
+    chair_id = claims["sub"]
+    try:
+        with Session(get_engine()) as session, session.begin():
+            conference = session.scalar(
+                select(Conference)
+                .where(Conference.id == conference_id, Conference.user_id == chair_id)
+                .with_for_update()
+            )
+            if conference is None:
+                raise NotFound("Conference not found.")
+
+            _save_deadlines(session, conference, chair_id, payload)
+            result = _conference_summary(conference, chair_id)
+        return {"conference": result}, 200, {"Cache-Control": "private, no-store"}
+    except SQLAlchemyError:
+        raise ServiceUnavailable("Could not save the deadlines. Please retry.") from None
+
+
+def _save_deadlines(session: Session, conference: Conference, chair_id: str, payload: dict) -> None:
+    errors: dict[str, str] = {}
+    submission = conference.deadline
+    review = conference.review_deadline
+    if "submissionDeadline" in payload:
+        submission = _deadline(payload, "submissionDeadline", errors)
+    if "reviewDeadline" in payload:
+        review = _deadline(payload, "reviewDeadline", errors)
+    _validate_deadline_order(submission, review, errors)
+    if errors or submission is None or review is None:
+        raise ValidationError("Check the highlighted fields.", fields=errors)
+
+    if (submission, review) == (conference.deadline, conference.review_deadline):
+        return
+    now = datetime.now(UTC).replace(tzinfo=None)
+    conference.deadline = submission
+    conference.review_deadline = review
+    conference.updated_at = now
+    session.add(ConferenceDeadlineAudit(
+        id=str(uuid4()),
+        conference_id=conference.id,
+        actor_id=chair_id,
+        action="deadlines_updated",
+        created_at=now,
+    ))
 
 
 @bp.get("/<conference_id>/submissions")
@@ -268,7 +327,9 @@ def _required_text(payload: dict, field: str, errors: dict[str, str]) -> str:
     return value
 
 
-def _deadline(payload: dict, field: str, now: datetime, errors: dict[str, str]) -> datetime | None:
+def _deadline(
+    payload: dict, field: str, errors: dict[str, str], *, after: datetime | None = None,
+) -> datetime | None:
     value = payload.get(field)
     if not isinstance(value, str) or not value.strip():
         errors[field] = "Enter a deadline."
@@ -282,14 +343,23 @@ def _deadline(payload: dict, field: str, now: datetime, errors: dict[str, str]) 
     except (ValueError, OverflowError):
         errors[field] = "Enter a valid date and time with a time zone."
         return None
-    if deadline <= now:
+    if after is not None and deadline <= after:
         errors[field] = "The deadline must be in the future."
         return None
     return deadline
 
 
-def _conference_summary(conference: Conference, chair_id: str | None) -> dict[str, str | bool]:
-    summary: dict[str, str | bool] = {
+def _validate_deadline_order(
+    submission: datetime | None, review: datetime | None, errors: dict[str, str],
+) -> None:
+    if review is None:
+        errors.setdefault("reviewDeadline", "Enter a deadline.")
+    elif submission is not None and review <= submission:
+        errors["reviewDeadline"] = "The review deadline must be later than the submission deadline."
+
+
+def _conference_summary(conference: Conference, chair_id: str | None) -> dict[str, str | bool | None]:
+    summary: dict[str, str | bool | None] = {
         "id": conference.id,
         "name": conference.title,
         "description": conference.description,
@@ -297,6 +367,8 @@ def _conference_summary(conference: Conference, chair_id: str | None) -> dict[st
     }
     if chair_id is not None and conference.user_id == chair_id:
         summary["canViewSubmissions"] = True
+        review = conference.review_deadline
+        summary["reviewDeadline"] = _utc_string(review) if review is not None else None
     return summary
 
 

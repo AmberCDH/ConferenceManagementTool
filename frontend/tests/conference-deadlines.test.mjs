@@ -47,3 +47,21 @@ test('rejects a time skipped when daylight saving starts', () => {
     { errors: { submissionDeadline: 'Enter a valid local date and time.' } },
   );
 });
+
+test('rejects a repeated local deadline when daylight saving ends', () => {
+  assert.deepEqual(
+    validateConferenceDeadlines({
+      submissionDeadline: '2028-10-29T01:30', reviewDeadline: '2028-10-29T02:30',
+    }, Date.parse('2028-10-28T12:00:00Z')),
+    { errors: { reviewDeadline: 'This local time occurs twice when the clocks change. Choose a different time.' } },
+  );
+});
+
+test('keeps unambiguous local deadlines around the autumn clock change', () => {
+  assert.deepEqual(
+    validateConferenceDeadlines({
+      submissionDeadline: '2028-10-29T01:59', reviewDeadline: '2028-10-29T03:00',
+    }, Date.parse('2028-10-28T12:00:00Z')),
+    { deadlines: { submissionDeadline: '2028-10-28T23:59:00.000Z', reviewDeadline: '2028-10-29T02:00:00.000Z' } },
+  );
+});

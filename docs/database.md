@@ -65,3 +65,13 @@ The submission points to its current decision revision and each new audit row
 points to the revision for that action. Earlier audit rows retain their original
 fields with a null revision reference. A downgrade stops if it would discard
 recorded revisions or audit history. Migration tests use a disposable PostgreSQL database.
+
+## Conference deadline audit
+
+Revision `0007_conference_deadline_audit` adds an audit table for recorded deadline
+changes. Each row references the conference and the authenticated actor and
+stores the action and its UTC timestamp. A downgrade refuses to discard recorded
+audit entries.
+
+Revision `0008_merge_deadlines_and_us09` joins the deadline and decision migrations
+so databases that already applied either branch can upgrade to the same head.
