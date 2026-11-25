@@ -17,7 +17,7 @@ _SYSTEM_PROMPT = (
     "or meta-commentary (never start with phrases like 'To summarize', 'In summary', "
     "'In conclusion', 'This paper', or section labels like 'Abstract:'). "
     "Respond only with a JSON object matching the requested schema. "
-    "Use null for any field that cannot be determined from the text."
+    "Use null for any field that cannot be determined from the text. /no_think"
 )
 
 _METADATA_SCHEMA: dict[str, object] = {
