@@ -22,7 +22,11 @@ def list_conferences():
     if not for_submission and _has_chair_role(claims):
         chair_id = claims["sub"]
 
-    query = select(Conference).order_by(Conference.deadline, Conference.title, Conference.id)
+    query = (
+        select(Conference)
+        .where(Conference.user_id.is_not(None))
+        .order_by(Conference.deadline, Conference.title, Conference.id)
+    )
     if chair_id is not None:
         query = query.where(Conference.user_id == chair_id)
 

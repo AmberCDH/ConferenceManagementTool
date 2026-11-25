@@ -38,6 +38,10 @@ class NotFound(ApiError):
     status_code = 404
 
 
+class Conflict(ApiError):
+    status_code = 409
+
+
 class UnprocessableEntity(ApiError):
     status_code = 422
 

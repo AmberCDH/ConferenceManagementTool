@@ -48,7 +48,7 @@ class PaperService:
             created_at=now,
             updated_at=now,
         )
-        return self.repository.save(paper)
+        return self.repository.save(paper, conference_id=create.conference_id)
 
     def decide(self, paper_id: str, decision: str) -> Paper | None:
         # TODO(auth): expose this through a reviewer route after checking the role and

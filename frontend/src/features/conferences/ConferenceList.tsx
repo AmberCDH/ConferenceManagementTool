@@ -58,16 +58,16 @@ export default function ConferenceList({ forSubmission = false, selectedId }: Co
         {selected
           ? <ConferenceDetails conference={selected} />
           : <p>This conference could not be found.</p>}
-        <a href="#conferences">Choose a conference</a>
+        <a href="#submissions">Choose a conference</a>
       </section>
     );
   }
 
   return (
     <>
-      {catalog.canCreate
+      {!forSubmission && (catalog.canCreate
         ? <ConferenceForm onCreated={addConference} />
-        : <p className="feature-plan">Only chairs can create a conference.</p>}
+        : <p className="feature-plan">Only chairs can create a conference.</p>)}
       <section className="feature-plan" aria-labelledby="conference-list-title">
         <h2 id="conference-list-title">{forSubmission ? 'Choose a conference' : 'Conferences'}</h2>
         {catalog.conferences.length === 0 ? <p>No conferences to show.</p> : (

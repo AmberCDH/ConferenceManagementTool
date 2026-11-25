@@ -49,7 +49,7 @@ function messageFor(cause: unknown): string {
   return 'The request could not be completed. Please try again.';
 }
 
-export default function SubmissionPage() {
+export default function SubmissionPage({ conferenceId }: { conferenceId: string }) {
   const [stage, setStage] = useState<Stage>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [pdf, setPdf] = useState('');
@@ -121,7 +121,7 @@ export default function SubmissionPage() {
     setSubmitting(true);
     setError('');
     try {
-      const paper = await submitPaper(pdf, payloadFrom(values));
+      const paper = await submitPaper(pdf, { ...payloadFrom(values), conferenceId });
       setSubmitted(paper);
       setStage('done');
     } catch (cause) {

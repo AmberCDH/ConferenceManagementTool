@@ -160,5 +160,5 @@ def test_author_picker_shows_conference_details_without_management_actions(app):
     assert response.status_code == 200
     assert not response.json["canCreate"]
     conferences = response.json["conferences"]
-    assert {item["id"] for item in conferences} == {"conference-1", "conference-2", "guest-conference"}
+    assert {item["id"] for item in conferences} == {"conference-1", "conference-2"}
     assert all("canViewSubmissions" not in item for item in conferences)
