@@ -86,9 +86,20 @@ export default function SubmissionPage() {
       if (controller.signal.aborted) return;
       setPdf(reference);
       setPhase('extracting');
-      const metadata = await extractMetadata(reference, controller.signal);
-      if (controller.signal.aborted) return;
-      setFields(fieldsFromMetadata(metadata));
+      try {
+        const metadata = await extractMetadata(reference, controller.signal);
+        if (controller.signal.aborted) return;
+        setFields(fieldsFromMetadata(metadata));
+      } catch (extractionCause) {
+        if (controller.signal.aborted) return;
+        if (extractionCause instanceof PaperApiError && extractionCause.status === 503) {
+          setFields(EMPTY_FIELDS);
+          setError(`${extractionCause.message}. Please fill in the paper details manually.`);
+          setStage('review');
+          return;
+        }
+        throw extractionCause;
+      }
       setStage('review');
     } catch (cause) {
       if (controller.signal.aborted) return;

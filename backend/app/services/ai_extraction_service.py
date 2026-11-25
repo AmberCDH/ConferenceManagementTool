@@ -7,9 +7,9 @@ from app.models.paper import DIRECTION_CONTROLS, MAX_AUTHORS, MAX_TITLE, PaperMe
 from app.services.content_screening import is_safe_ai_field, screen_pdf_text
 from app.services.ollama_adapter import OllamaAdapter
 
-_MAX_PROMPT_TEXT = 8_000
-_HEAD_PROMPT_TEXT = 5_000
-_TAIL_PROMPT_TEXT = 3_000
+_MAX_PROMPT_TEXT = 5_000
+_HEAD_PROMPT_TEXT = 3_200
+_TAIL_PROMPT_TEXT = 1_800
 _MAX_SECTION = 8_000
 
 _REFERENCES_HEADING_RE = re.compile(
@@ -103,6 +103,11 @@ def _select_prompt_text(text: str) -> str:
     ref_matches = list(_REFERENCES_HEADING_RE.finditer(text))
     if ref_matches and ref_matches[-1].start() > len(text) // 4:
         text = text[:ref_matches[-1].start()].rstrip()
+
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if lines and sum(1 for line in lines if len(line) < 25) / len(lines) > 0.5:
+        text = re.sub(r"(?<!\n)\n(?!\n)", " ", text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
 
     if len(text) <= _MAX_PROMPT_TEXT:
         return text

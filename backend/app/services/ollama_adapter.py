@@ -48,7 +48,7 @@ class OllamaAdapter:
             "stream": False,
             "think": False,
             "format": schema if schema is not None else "json",
-            "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1536},
+            "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 1024},
         }
         if system:
             payload["system"] = system
