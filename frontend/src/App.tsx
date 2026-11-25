@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { getReadiness } from './api';
 import ConferenceList from './features/conferences/ConferenceList';
 import HomePage from './features/home/HomePage';
+import { keycloak } from './auth';
+import WhoAmI from './features/auth/WhoAmI';
+import SubmissionPage from './features/submissions/SubmissionPage';
 
 const sections = [
   {
@@ -80,24 +83,45 @@ export default function App() {
               <a key={id} href={`#${id}`} aria-current={section?.id === id ? 'page' : undefined}>{name}</a>
             ))}
           </nav>
+          <div className="auth-actions">
+            {keycloak.authenticated ? (
+              <>
+                <span>{keycloak.tokenParsed?.preferred_username}</span>
+                <button onClick={() => keycloak.logout({ redirectUri: window.location.origin })}>
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => keycloak.login()}>Log in</button>
+                <button onClick={() => keycloak.register()}>Register</button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
       <main className="frame">
         {section ? (
-          <section className="feature-page" aria-labelledby="page-title">
-            <a className="back-link" href="#home">← Back to home</a>
-            <h1 id="page-title">{section.name}</h1>
-            <p className="intro">{section.description}</p>
-            {section.id === 'conferences' && <ConferenceList />}
-            {section.id === 'submissions' && (selectedConference
-              ? <ConferenceList selectedId={selectedConference} />
-              : <p className="feature-plan"><a href="#conferences">Choose a conference to submit to</a></p>)}
-            <div className="feature-plan">
-              <h2>Planned features</h2>
-              <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
-            </div>
-          </section>
+          section.id === 'submissions' ? <SubmissionPage /> : (
+            <section className="feature-page" aria-labelledby="page-title">
+              <a className="back-link" href="#home">← Back to home</a>
+              <h1 id="page-title">{section.name}</h1>
+              <p className="intro">{section.description}</p>
+              {section.id === 'conferences' && <ConferenceList />}
+              {section.id === 'submissions' && (selectedConference
+                ? <ConferenceList selectedId={selectedConference} />
+                : <p className="feature-plan"><a href="#conferences">Choose a conference to submit to</a></p>)}
+              <div className="feature-plan">
+                <h2>Planned features</h2>
+                <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+              </div>
+              <div className="feature-plan">
+                <h2>Planned features</h2>
+                <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+              </div>
+            </section>
+          )
         ) : (
           <HomePage sections={sections} />
         )}
@@ -111,6 +135,7 @@ export default function App() {
             setAttempt((value) => value + 1);
           }}>Check again</button>
         )}
+        <WhoAmI />
       </footer>
     </div>
   );

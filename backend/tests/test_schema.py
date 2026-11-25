@@ -68,7 +68,7 @@ def test_erd_table_and_column_names(schema_engine):
         "Conference": ["ID", "userId", "SubmissionId", "deadline", "website", "title", "description",
                        "createdAt", "updatedAt", "reviewDeadline"],
         "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt"],
-        "Papers": ["ID", "userId", "pdf", "title", "abstract", "summary", "conclusion", "desicion", "createdAt", "updatedAt"],
+        "Papers": ["ID", "userId", "pdf", "title", "abstract", "summary", "conclusion", "desicion", "createdAt", "updatedAt", "authors"],
         "Feedback": ["ID", "userId", "paperId", "score", "commentary", "createdAt", "updatedAt"],
     }
     schema = inspect(schema_engine)
@@ -81,6 +81,9 @@ def test_erd_table_and_column_names(schema_engine):
     }
     columns = {column["name"]: column for column in schema.get_columns("Conference")}
     assert columns["userId"]["nullable"]
+
+    papers = {column["name"]: column for column in schema.get_columns("Papers")}
+    assert papers["authors"]["nullable"] is False
 
 
 def test_erd_foreign_keys(schema_engine):
@@ -106,7 +109,7 @@ def test_store_linked_erd_records(schema_engine):
         })
         connection.execute(Paper.__table__.insert(), {
             "ID": "paper-1", "userId": "user-1", "pdf": "test.pdf", "title": "Test paper",
-            "abstract": "Test abstract", "desicion": "accepted", **timestamps,
+            "abstract": "Test abstract", "authors": "Test Author", "desicion": "accepted", **timestamps,
         })
         connection.execute(Submission.__table__.insert(), {
             "ID": "submission-1", "userId": "user-1", "paperId": "paper-1", **timestamps,
