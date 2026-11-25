@@ -1,17 +1,33 @@
 from datetime import datetime
+from types import SimpleNamespace
 
 import pytest
-from flask import g
+from jwt import PyJWKClient
 from sqlalchemy.orm import Session
 
-from app import create_app
+from app import auth, create_app
 from app.db import Base
 from app.models import Conference, Paper, Submission, User
 
 
 @pytest.fixture
-def app():
-    app = create_app({"TESTING": True, "DATABASE_URL": "sqlite://"})
+def app(monkeypatch):
+    verified_tokens = {}
+    auth._jwks_client.cache_clear()
+    monkeypatch.setattr(
+        PyJWKClient,
+        "get_signing_key_from_jwt",
+        lambda self, token: SimpleNamespace(key="test-key"),
+    )
+    monkeypatch.setattr(auth.jwt, "decode", lambda token, key, **kwargs: verified_tokens.get(token, {}))
+    app = create_app({
+        "TESTING": True,
+        "DATABASE_URL": "sqlite://",
+        "KEYCLOAK_ISSUER": "http://localhost:8080/realms/cmt",
+        "KEYCLOAK_JWKS_URL": "http://keycloak:8080/realms/cmt/protocol/openid-connect/certs",
+        "KEYCLOAK_CLIENT_ID": "frontend",
+    })
+    app.config["TEST_VERIFIED_TOKENS"] = verified_tokens
     engine = app.extensions["db_engine"]
     Base.metadata.create_all(engine)
     now = datetime(2026, 11, 16, 12)
@@ -32,16 +48,18 @@ def app():
                 description="Test conference", deadline=now, **timestamps,
             ))
 
-    @app.before_request
-    def set_verified_claims():
-        g.claims = app.config.get("TEST_CLAIMS")
-
     yield app
     engine.dispose()
 
 
-def sign_in_as(app, subject, role):
-    app.config["TEST_CLAIMS"] = {"sub": subject, "realm_access": {"roles": [role]}}
+def signed_in_client(app, subject, role):
+    token = f"{subject}-{role}-token"
+    app.config["TEST_VERIFIED_TOKENS"][token] = {
+        "sub": subject, "realm_access": {"roles": [role]}, "azp": "frontend",
+    }
+    client = app.test_client()
+    client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"
+    return client
 
 
 def submissions(client, conference_id, **kwargs):
@@ -57,21 +75,21 @@ def test_submissions_require_a_verified_login(app):
 
 
 def test_owning_a_conference_without_the_chair_role_does_not_grant_access(app):
-    sign_in_as(app, "chair-1", "author")
-    assert submissions(app.test_client(), "conference-1").status_code == 403
+    client = signed_in_client(app, "chair-1", "author")
+    assert submissions(client, "conference-1").status_code == 403
 
 
 @pytest.mark.parametrize("conference_id", ["conference-2", "guest-conference", "unknown"])
 def test_chair_cannot_open_unowned_conference_submissions(app, conference_id):
-    sign_in_as(app, "chair-1", "chair")
-    response = submissions(app.test_client(), conference_id)
+    client = signed_in_client(app, "chair-1", "chair")
+    response = submissions(client, conference_id)
     assert response.status_code == 404
     assert "submissions" not in response.json
 
 
 def test_chair_can_open_their_empty_conference(app):
-    sign_in_as(app, "chair-1", "chair")
-    response = submissions(app.test_client(), "conference-1")
+    client = signed_in_client(app, "chair-1", "chair")
+    response = submissions(client, "conference-1")
     assert response.status_code == 200
     assert response.json == {
         "conference": {"id": "conference-1", "name": "conference-1"},
@@ -89,7 +107,8 @@ def test_chair_sees_only_submissions_linked_to_the_selected_conference(app):
         session.flush()
         for paper_id, title in (("paper-1", "First paper"), ("paper-2", "Second paper")):
             session.add(Paper(
-                id=paper_id, user_id="author", pdf="test.pdf", title=title, abstract="Test", **timestamps,
+                id=paper_id, user_id="author", pdf="test.pdf", title=title, abstract="Test",
+                authors="Ada Author", **timestamps,
             ))
         session.flush()
         session.add_all([
@@ -102,8 +121,7 @@ def test_chair_sees_only_submissions_linked_to_the_selected_conference(app):
             Submission(id="unlinked", user_id="author", paper_id="paper-1", **timestamps),
         ])
 
-    client = app.test_client()
-    sign_in_as(app, "chair-1", "chair")
+    client = signed_in_client(app, "chair-1", "chair")
     response = submissions(client, "conference-1")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "private, no-store"
@@ -111,22 +129,20 @@ def test_chair_sees_only_submissions_linked_to_the_selected_conference(app):
         {"id": "own-1", "paperTitle": "First paper", "authorName": "Ada Author", "status": "pending"},
         {"id": "own-2", "paperTitle": "Second paper", "authorName": "First Chair", "status": "accepted"},
     ]
-    sign_in_as(app, "chair-2", "chair")
+    client = signed_in_client(app, "chair-2", "chair")
     assert submissions(client, "conference-2").json["submissions"] == [
         {"id": "other", "paperTitle": "Second paper", "authorName": "Ada Author", "status": "rejected"},
     ]
 
 
 def test_catalog_only_returns_owned_conferences_for_a_signed_in_chair(app):
-    client = app.test_client()
+    assert app.test_client().get("/api/conferences").status_code == 401
     for subject, role, expected in (
-        (None, None, []),
         ("chair-1", "author", []),
         ("chair-1", "chair", ["conference-1"]),
         ("chair-2", "chair", ["conference-2"]),
     ):
-        if subject is not None:
-            sign_in_as(app, subject, role)
+        client = signed_in_client(app, subject, role)
         response = client.get("/api/conferences")
         assert response.status_code == 200
         conferences = response.json["conferences"]
@@ -138,8 +154,8 @@ def test_catalog_only_returns_owned_conferences_for_a_signed_in_chair(app):
 
 
 def test_author_picker_shows_conference_details_without_management_actions(app):
-    sign_in_as(app, "chair-1", "chair")
-    response = app.test_client().get("/api/conferences?view=submission")
+    client = signed_in_client(app, "chair-1", "chair")
+    response = client.get("/api/conferences?view=submission")
 
     assert response.status_code == 200
     assert not response.json["canCreate"]

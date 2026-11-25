@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
+import { keycloak } from '../../auth';
 import ConferenceForm from './ConferenceForm';
 import { ConferenceRequestError, getConferences } from './conferenceApi';
 import type { Conference, ConferenceCatalog } from './conferenceApi';
-
-const deadlineFormat = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'UTC',
-  timeZoneName: 'short',
-});
+import { formatConferenceDeadline } from './deadlines';
 
 type ConferenceListProps = {
   forSubmission?: boolean;
@@ -23,6 +15,7 @@ export default function ConferenceList({ forSubmission = false, selectedId }: Co
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
+    if (!keycloak.authenticated) return;
     const controller = new AbortController();
     getConferences(controller.signal, forSubmission)
       .then((data) => { if (!controller.signal.aborted) setCatalog(data); })
@@ -44,6 +37,16 @@ export default function ConferenceList({ forSubmission = false, selectedId }: Co
     });
   }
 
+  if (!keycloak.authenticated) {
+    return (
+      <section className="feature-plan" aria-labelledby="conference-login-title">
+        <h2 id="conference-login-title">Conferences</h2>
+        <p>Log in to view conferences and to create one if you are a chair.</p>
+        <button type="button" onClick={() => keycloak.login()}>Log in</button>
+      </section>
+    );
+  }
+
   if (loadError) return <p className="feature-plan" role="status">{loadError}</p>;
   if (!catalog) return <p className="feature-plan" role="status">Loading conferences…</p>;
 
@@ -55,14 +58,16 @@ export default function ConferenceList({ forSubmission = false, selectedId }: Co
         {selected
           ? <ConferenceDetails conference={selected} />
           : <p>This conference could not be found.</p>}
-        <a href="#submissions">Choose a conference</a>
+        <a href="#conferences">Choose a conference</a>
       </section>
     );
   }
 
   return (
     <>
-      {catalog.canCreate && <ConferenceForm onCreated={addConference} />}
+      {catalog.canCreate
+        ? <ConferenceForm onCreated={addConference} />
+        : <p className="feature-plan">Only chairs can create a conference.</p>}
       <section className="feature-plan" aria-labelledby="conference-list-title">
         <h2 id="conference-list-title">{forSubmission ? 'Choose a conference' : 'Conferences'}</h2>
         {catalog.conferences.length === 0 ? <p>No conferences to show.</p> : (
@@ -89,7 +94,7 @@ function ConferenceDetails({ conference, showSubmissionActions = false }: {
     <div className="conference-details">
       <h3>{conference.name}</h3>
       <p className="conference-description">{conference.description}</p>
-      <p>Submission deadline <time dateTime={conference.submissionDeadline}>{deadlineFormat.format(deadline)}</time></p>
+      <p>Submission deadline <time dateTime={conference.submissionDeadline}>{formatConferenceDeadline(deadline)}</time></p>
       {conference.canViewSubmissions && showSubmissionActions && (
         <a href={'#conferences?submissions=' + encodeURIComponent(conference.id)}
           aria-label={'View submissions for ' + conference.name}>

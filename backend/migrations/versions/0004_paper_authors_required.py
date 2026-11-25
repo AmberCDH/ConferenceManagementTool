@@ -1,15 +1,15 @@
 """Require an author list on every paper.
 
-Revision ID: 0007_paper_authors_required
-Revises: 0006_submission_conference
+Revision ID: 0004
+Revises: 0003
 """
 
 from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0007_paper_authors_required"
-down_revision = "0006_submission_conference"
+revision = "0004"
+down_revision = "0003"
 branch_labels = None
 depends_on = None
 

@@ -4,15 +4,16 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="Updated author(s), removed tabs altogether, user is able to edit paper directly.">
+    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="bug fix">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/papers.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/papers.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/components/Tabs.tsx" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/features/submissions/PaperDetailsForm.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/submissions/PaperDetailsForm.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/features/submissions/SubmissionPage.test.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/submissions/SubmissionPage.test.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/features/submissions/SubmissionPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/submissions/SubmissionPage.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/features/submissions/submission.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/submissions/submission.ts" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/styles.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/styles.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/routes/conferences.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/routes/conferences.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/tests/test_conferences.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/tests/test_conferences.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/authentication.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/authentication.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/database.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/database.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/development.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/development.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/features/conferences/ConferenceList.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/conferences/ConferenceList.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/features/conferences/conferenceApi.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/conferences/conferenceApi.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/infra/keycloak/import/cmt-realm.json" beforeDir="false" afterPath="$PROJECT_DIR$/infra/keycloak/import/cmt-realm.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -44,23 +45,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000713152362404" />
-      <entry key="MS500" value="1.2337347844658728" />
-      <entry key="S2" value="3.2494968238256208" />
-      <entry key="S5" value="6.408348226385909" />
-      <entry key="S10" value="10.140331476174255" />
-      <entry key="S30" value="16.215212535925335" />
-      <entry key="S60" value="18.765846851872805" />
-      <entry key="M2" value="20.336665441690446" />
-      <entry key="M5" value="21.756443688932674" />
-      <entry key="M10" value="22.664428140031116" />
-      <entry key="M15" value="23.29771102786609" />
-      <entry key="M30" value="27.2750358075873" />
-      <entry key="H1" value="46.07753718740263" />
-      <entry key="H2" value="92.22599788175528" />
-      <entry key="H4" value="168.48949825343425" />
-      <entry key="D1" value="374.467449425605" />
-      <entry key="W1" value="446.22362078303826" />
+      <entry key="MS100" value="1.0002293756711949" />
+      <entry key="MS500" value="1.1871153733490865" />
+      <entry key="S2" value="1.657699281809319" />
+      <entry key="S5" value="1.845689516712438" />
+      <entry key="S10" value="1.9196137867128993" />
+      <entry key="S30" value="1.9724527258357005" />
+      <entry key="S60" value="1.9864111504846895" />
+      <entry key="M2" value="2.040120139781558" />
+      <entry key="M5" value="3.730289551399249" />
+      <entry key="M10" value="8.804071275763494" />
+      <entry key="M15" value="13.026003019834782" />
+      <entry key="M30" value="22.008558105427795" />
+      <entry key="H1" value="41.97873147004545" />
+      <entry key="H2" value="87.82359956943984" />
+      <entry key="H4" value="164.9125362152587" />
+      <entry key="D1" value="377.48726842576013" />
+      <entry key="W1" value="452.54392855768737" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -69,36 +70,36 @@
       <entry key="S5" value="0.0" />
       <entry key="S10" value="0.0" />
       <entry key="S30" value="0.0" />
-      <entry key="S60" value="1.95289411182161E-236" />
-      <entry key="M2" value="1.397459878430007E-118" />
-      <entry key="M5" value="7.213328973066024E-48" />
-      <entry key="M10" value="2.6857641320611307E-24" />
-      <entry key="M15" value="1.9321696070762558E-16" />
-      <entry key="M30" value="1.3900250382911291E-8" />
-      <entry key="H1" value="1.1789932308080159E-4" />
-      <entry key="H2" value="0.010858145471525157" />
-      <entry key="H4" value="0.10420242545893524" />
-      <entry key="D1" value="0.6859823968439868" />
-      <entry key="W1" value="0.9475805520253614" />
+      <entry key="S60" value="4.6261981391144013E-243" />
+      <entry key="M2" value="6.801616086721156E-122" />
+      <entry key="M5" value="3.4122814554515133E-49" />
+      <entry key="M10" value="5.8414736629137865E-25" />
+      <entry key="M15" value="6.987925753533637E-17" />
+      <entry key="M30" value="8.359381408653179E-9" />
+      <entry key="H1" value="9.142965278646278E-5" />
+      <entry key="H2" value="0.00956188542006561" />
+      <entry key="H4" value="0.09778489361892985" />
+      <entry key="D1" value="0.6787533112399486" />
+      <entry key="W1" value="0.946147511847326" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9527040756235908" />
-      <entry key="MS500" value="1.2172723170882753" />
-      <entry key="S2" value="3.2254534640198833" />
-      <entry key="S5" value="6.390405622829884" />
-      <entry key="S10" value="10.127888957465615" />
-      <entry key="S30" value="16.209441540130914" />
-      <entry key="S60" value="18.762636467063384" />
-      <entry key="M2" value="20.334958983690033" />
-      <entry key="M5" value="21.755715910684675" />
-      <entry key="M10" value="22.664012963574578" />
-      <entry key="M15" value="23.29736561866313" />
-      <entry key="M30" value="27.274687315121913" />
-      <entry key="H1" value="46.077228745456296" />
-      <entry key="H2" value="92.23642928663162" />
-      <entry key="H4" value="168.59336384276494" />
-      <entry key="D1" value="375.1533354507137" />
-      <entry key="W1" value="447.17118580139316" />
+      <entry key="MS100" value="0.9462746493333026" />
+      <entry key="MS500" value="1.1740225786309377" />
+      <entry key="S2" value="1.653109529164134" />
+      <entry key="S5" value="1.8436437161793058" />
+      <entry key="S10" value="1.9185496218820892" />
+      <entry key="S30" value="1.9720881728498174" />
+      <entry key="S60" value="1.9862275759374115" />
+      <entry key="M2" value="2.0400255399095424" />
+      <entry key="M5" value="3.7302055278010866" />
+      <entry key="M10" value="8.803945603954183" />
+      <entry key="M15" value="13.02585015863413" />
+      <entry key="M30" value="22.008331536782748" />
+      <entry key="H1" value="41.97848281935481" />
+      <entry key="H2" value="87.83278065892942" />
+      <entry key="H4" value="165.01000244526597" />
+      <entry key="D1" value="378.1659259417429" />
+      <entry key="W1" value="453.49006049636534" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -113,37 +114,37 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "JavaScript Debug.index.html.executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Python.test_auth.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "Vitest.SubmissionPage security.renders a server error as text instead of HTML.executor": "Run",
-    "git-widget-placeholder": "#6 on feature/US-11-submission-frontend",
-    "git.auto.fetch.suggestion.counter": "3",
-    "javascript.preferred.runtime.type.id": "node",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_interpreter_path": "/home/amber/.config/JetBrains/WebStorm2026.3/node/versions/26.13.0/bin/node",
-    "nodejs_package_manager_path": "npm",
-    "npm.build.executor": "Run",
-    "npm.dev.executor": "Run",
-    "npm.preview.executor": "Run",
-    "npm.typecheck.executor": "Run",
-    "python.packages.toolwindow.project.migrated.to.right.top.v2": "true",
-    "settings.editor.selected.configurable": "reference.settingsdialog.IDE.editor.colors.com.intellij.openapi.options.colors.pages.CustomColorsPage",
-    "ts.external.directory.path": "/home/amber/WebstormProjects/ConferenceManagementTool/frontend/node_modules/typescript/lib"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;JavaScript Debug.index.html.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Python.test_auth.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;Vitest.SubmissionPage security.renders a server error as text instead of HTML.executor&quot;: &quot;Run&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feature/us-05-create-conference&quot;,
+    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;3&quot;,
+    &quot;javascript.preferred.runtime.type.id&quot;: &quot;node&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_interpreter_path&quot;: &quot;/home/amber/.config/JetBrains/WebStorm2026.3/node/versions/26.13.0/bin/node&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;npm.build.executor&quot;: &quot;Run&quot;,
+    &quot;npm.dev.executor&quot;: &quot;Run&quot;,
+    &quot;npm.preview.executor&quot;: &quot;Run&quot;,
+    &quot;npm.typecheck.executor&quot;: &quot;Run&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;reference.settingsdialog.IDE.editor.colors.com.intellij.openapi.options.colors.pages.CustomColorsPage&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;/home/amber/.local/share/JetBrains/Toolbox/apps/webstorm/plugins/javascript-plugin/jsLanguageServicesImpl/external&quot;
   }
-}]]></component>
+}</component>
   <component name="PyDebuggerOptionsProvider">
     <option name="myDebuggerBackend" value="DEBUGPY" />
   </component>
-  <component name="RunManager" selected="Vitest.SubmissionPage security.renders a server error as text instead of HTML">
+  <component name="RunManager" selected="npm.dev">
     <configuration name="SubmissionPage security.renders a server error as text instead of HTML" type="JavaScriptTestRunnerVitest" temporary="true" nameIsGenerated="true">
       <node-interpreter value="project" />
       <vitest-package value="$PROJECT_DIR$/frontend/node_modules/vitest" />
@@ -214,8 +215,8 @@
     </configuration>
     <recent_temporary>
       <list>
-        <item itemvalue="Vitest.SubmissionPage security.renders a server error as text instead of HTML" />
         <item itemvalue="npm.dev" />
+        <item itemvalue="Vitest.SubmissionPage security.renders a server error as text instead of HTML" />
         <item itemvalue="Python.test_auth" />
         <item itemvalue="npm.typecheck" />
         <item itemvalue="npm.preview" />
@@ -329,7 +330,31 @@
       <option name="project" value="LOCAL" />
       <updated>1795437025765</updated>
     </task>
-    <option name="localTasksCounter" value="11" />
+    <task id="LOCAL-00011" summary="bruno to gitignore">
+      <option name="closed" value="true" />
+      <created>1795606622618</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1795606622618</updated>
+    </task>
+    <task id="LOCAL-00012" summary="fixed migrations">
+      <option name="closed" value="true" />
+      <created>1795607779177</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1795607779177</updated>
+    </task>
+    <task id="LOCAL-00013" summary="bug fix">
+      <option name="closed" value="true" />
+      <created>1795608594240</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1795608594240</updated>
+    </task>
+    <option name="localTasksCounter" value="14" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -359,6 +384,9 @@
     <MESSAGE value="added reusable components" />
     <MESSAGE value="feedback Authors field required" />
     <MESSAGE value="Updated author(s), removed tabs altogether, user is able to edit paper directly." />
-    <option name="LAST_COMMIT_MESSAGE" value="Updated author(s), removed tabs altogether, user is able to edit paper directly." />
+    <MESSAGE value="bruno to gitignore" />
+    <MESSAGE value="fixed migrations" />
+    <MESSAGE value="bug fix" />
+    <option name="LAST_COMMIT_MESSAGE" value="bug fix" />
   </component>
 </project>

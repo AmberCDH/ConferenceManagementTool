@@ -1,15 +1,15 @@
 """Store the author list accepted by the paper submission API.
 
-Revision ID: 0004_paper_authors
-Revises: 0003_conference_deadlines
+Revision ID: 0003
+Revises: 0002
 """
 
 from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0004_paper_authors"
-down_revision = "0003_conference_deadlines"
+revision = "0003"
+down_revision = "0002"
 branch_labels = None
 depends_on = None
 

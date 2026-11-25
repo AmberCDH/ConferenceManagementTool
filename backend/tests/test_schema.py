@@ -37,16 +37,16 @@ def schema_engine():
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0001"
             assert connection.scalar(text("SELECT COUNT(*) FROM users")) == 1
             connection.execute(text("DELETE FROM users"))
-        command.upgrade(config, "0004_allow_unowned_conferences")
+        command.upgrade(config, "0005")
         with engine.begin() as connection:
             connection.execute(text(
                 'INSERT INTO "Users" ("ID", firstname, lastname, email, "createdAt", "updatedAt") '
                 "VALUES ('legacy-chair', 'Legacy', 'Chair', 'legacy@example.test', now(), now())"
             ))
             connection.execute(text(
-                'INSERT INTO "Papers" ("ID", "userId", pdf, title, abstract, desicion, "createdAt", "updatedAt") '
-                "VALUES ('legacy-paper', 'legacy-chair', 'paper.pdf', 'Paper', 'Abstract', 'accepted', now(), now()), "
-                "('unlinked-paper', 'legacy-chair', 'paper.pdf', 'Unlinked', 'Abstract', null, now(), now())"
+                'INSERT INTO "Papers" ("ID", "userId", pdf, title, abstract, authors, desicion, "createdAt", "updatedAt") '
+                "VALUES ('legacy-paper', 'legacy-chair', 'paper.pdf', 'Paper', 'Abstract', 'Legacy Chair', 'accepted', now(), now()), "
+                "('unlinked-paper', 'legacy-chair', 'paper.pdf', 'Unlinked', 'Abstract', 'Legacy Chair', null, now(), now())"
             ))
             connection.execute(text(
                 'INSERT INTO "Submission" ("ID", "userId", "paperId", "createdAt", "updatedAt") '
@@ -68,7 +68,7 @@ def schema_engine():
             command.upgrade(config, "head")
         with engine.begin() as connection:
             assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-                "0004_allow_unowned_conferences"
+                "0005"
             )
             connection.execute(text('DELETE FROM "Conference" WHERE "ID" = :id'), {"id": "ambiguous"})
         command.upgrade(config, "head")
@@ -142,7 +142,7 @@ def test_store_linked_erd_records(schema_engine):
         })
         connection.execute(Paper.__table__.insert(), {
             "ID": "paper-1", "userId": "user-1", "pdf": "test.pdf", "title": "Test paper",
-            "abstract": "Test abstract", "desicion": "accepted", **timestamps,
+            "abstract": "Test abstract", "authors": "Test Author", "desicion": "accepted", **timestamps,
         })
         connection.execute(Conference.__table__.insert(), {
             "ID": "conference-1", "userId": "user-1", "deadline": now,

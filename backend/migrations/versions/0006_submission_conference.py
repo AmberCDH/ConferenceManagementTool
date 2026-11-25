@@ -5,7 +5,7 @@ import sqlalchemy as sa
 
 
 revision = "0006_submission_conference"
-down_revision = "0005_allow_unowned_conferences"
+down_revision = "0005"
 branch_labels = None
 depends_on = None
 

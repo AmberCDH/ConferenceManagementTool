@@ -1,3 +1,5 @@
+import { apiFetch } from '../../api';
+
 export type Conference = {
   id: string;
   name: string;
@@ -35,16 +37,16 @@ export class ConferenceRequestError extends Error {
 }
 
 const endpoint = '/api/conferences';
+const LOGIN_REQUIRED = 'Log in to view and create conferences.';
 
-// TODO(auth): use the shared authenticated apiFetch helper for conference requests.
-export async function getConferences(signal: AbortSignal, forSubmission: boolean): Promise<ConferenceCatalog> {
+export async function getConferences(signal: AbortSignal, forSubmission = false): Promise<ConferenceCatalog> {
   const url = forSubmission ? endpoint + '?view=submission' : endpoint;
-  const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+  const response = await apiFetch(url, { signal, headers: { Accept: 'application/json' } });
   return readResponse<ConferenceCatalog>(response, 'Could not load conferences.');
 }
 
 export async function createConference(conference: ConferenceInput): Promise<Conference> {
-  const response = await fetch(endpoint, {
+  const response = await apiFetch(endpoint, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(conference),
@@ -57,7 +59,7 @@ export async function getConferenceSubmissions(
   conferenceId: string,
   signal: AbortSignal,
 ): Promise<ConferenceSubmissionsResponse> {
-  const response = await fetch(endpoint + '/' + encodeURIComponent(conferenceId) + '/submissions', {
+  const response = await apiFetch(endpoint + '/' + encodeURIComponent(conferenceId) + '/submissions', {
     signal, headers: { Accept: 'application/json' },
   });
   return readResponse<ConferenceSubmissionsResponse>(response, 'Could not load conference submissions.');
@@ -66,5 +68,6 @@ export async function getConferenceSubmissions(
 async function readResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
   if (response.ok) return response.json();
   const data: { error?: string; fields?: FieldErrors } = await response.json().catch(() => ({}));
+  if (response.status === 401) throw new ConferenceRequestError(LOGIN_REQUIRED, data.fields);
   throw new ConferenceRequestError(response.status < 500 && data.error ? data.error : fallbackMessage, data.fields);
 }

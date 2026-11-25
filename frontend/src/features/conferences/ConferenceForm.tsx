@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ConferenceRequestError, createConference } from './conferenceApi';
 import type { Conference, FieldErrors } from './conferenceApi';
+import { validateConferenceDeadlines } from './deadlines';
 
 type ConferenceFormProps = {
   onCreated: (conference: Conference) => void;
@@ -11,6 +12,7 @@ const deadlineFields = [
   { name: 'submissionDeadline', label: 'Submission deadline' },
   { name: 'reviewDeadline', label: 'Review deadline' },
 ] as const;
+const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
   const [saving, setSaving] = useState(false);
@@ -24,17 +26,26 @@ export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
 
     const form = event.currentTarget;
     const data = new FormData(form);
-    setSaving(true);
     setError('');
     setFields({});
     setConfirmation('');
+    const validation = validateConferenceDeadlines({
+      submissionDeadline: String(data.get('submissionDeadline') ?? ''),
+      reviewDeadline: String(data.get('reviewDeadline') ?? ''),
+    }, Date.now());
 
+    if (validation.errors) {
+      setError('Check the highlighted fields.');
+      setFields(validation.errors);
+      return;
+    }
+
+    setSaving(true);
     try {
       const conference = await createConference({
         name: String(data.get('name') ?? ''),
         description: String(data.get('description') ?? ''),
-        submissionDeadline: utcDeadline(data.get('submissionDeadline')),
-        reviewDeadline: utcDeadline(data.get('reviewDeadline')),
+        ...validation.deadlines,
       });
       form.reset();
       onCreated(conference);
@@ -72,7 +83,7 @@ export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
         )}
         <fieldset className="conference-deadlines" aria-describedby="conference-time-zone">
           <legend>Deadlines</legend>
-          <p id="conference-time-zone">Enter both deadlines in UTC.</p>
+          <p id="conference-time-zone">Enter both deadlines in your local time ({localTimeZone}).</p>
           {deadlineFields.map(({ name, label }) => (
             <div key={name}>
               <label>
@@ -92,9 +103,4 @@ export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
       </form>
     </section>
   );
-}
-
-function utcDeadline(value: FormDataEntryValue | null): string {
-  // The form asks for UTC, so the browser's local time zone does not affect the date.
-  return value ? String(value) + 'Z' : '';
 }

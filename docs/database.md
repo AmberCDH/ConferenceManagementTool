@@ -18,11 +18,11 @@ SQL names preserve the ERD's spelling and case, including `Papers.desicion`. The
 
 Conference deadlines are stored as UTC timestamps. `deadline` is the submission deadline. The US-05 migration adds `reviewDeadline`, which is required when creating a conference and may be null on older rows. When present, it must be later than `deadline`.
 
-`Conference.userId` is nullable during the login-free phase. Assign owners to anonymous conferences before downgrading revision `0004_allow_unowned_conferences`.
+`Conference.userId` is nullable in revision `0004_allow_unowned_conferences` for rows created before login was required. New rows always store the authenticated subject; rows that predate the change keep their ownerless state.
 
 PostgreSQL uses unbounded `varchar` for the diagram's `varchar(max)` and `text` for `mediumtext`. `Feedback.score` is an integer.
 
-Revision `0005_submission_conference` implements the one-to-many relationship shown in the ERD. It moves each existing `Conference.SubmissionId` link to the indexed `Submission.conferenceId` column. Legacy submissions without a conference stay unlinked. If multiple conferences point to the same legacy submission, the migration stops so the team can resolve the link. Downgrading stops if a conference has multiple submissions because the old schema can store only one.
+Revision `0006_submission_conference` implements the one-to-many relationship shown in the ERD. It moves each existing `Conference.SubmissionId` link to the indexed `Submission.conferenceId` column. Legacy submissions without a conference stay unlinked. If multiple conferences point to the same legacy submission, the migration stops so the team can resolve the link. Downgrading stops if a conference has multiple submissions because the old schema can store only one.
 
 `Submission.status` defaults to `pending`. The migration copies an existing accepted or rejected paper decision only when the linked paper identifies one submission. Status changes should write to the submission for the selected conference.
 
