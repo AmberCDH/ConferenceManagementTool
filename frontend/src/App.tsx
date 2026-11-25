@@ -10,7 +10,7 @@ const sections = [
   {
     id: 'conferences', name: 'Conferences',
     description: 'Set up conferences, define deadlines, and organize the program committee.',
-    tasks: ['Create a conference', 'Set submission and review deadlines', 'Manage the program committee'],
+    tasks: ['Update deadlines', 'Manage the program committee'],
   },
   {
     id: 'submissions', name: 'Submissions',
@@ -38,14 +38,15 @@ const connectionLabels: Record<ConnectionState, string> = {
 };
 
 export default function App() {
-  const [page, setPage] = useState(() => window.location.hash.slice(1));
+  const [location, setLocation] = useState(() => window.location.hash.slice(1));
   const [connection, setConnection] = useState<ConnectionState>('checking');
   const [attempt, setAttempt] = useState(0);
+  const [page] = location.split('?', 2);
   const section = sections.find(({ id }) => id === page);
 
   useEffect(() => {
     function onNavigate() {
-      setPage(window.location.hash.slice(1));
+      setLocation(window.location.hash.slice(1));
       window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', onNavigate);

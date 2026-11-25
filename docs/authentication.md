@@ -2,7 +2,7 @@
 
 Login and registration are handled by [Keycloak](https://www.keycloak.org/), which runs as a service in `compose.yaml`. The application never sees or stores passwords.
 
-**Current status:** users can register, log in and log out. Only `GET /api/me` requires a login. Roles, permissions and per-conference access checks are **not implemented yet** (see [Open decisions](#open-decisions)).
+**Current status:** users can register, log in and log out. `GET /api/me`, the paper routes and both conference routes require a login. Conference creation also requires the `chair` realm role; per-conference access checks are **not implemented yet** (see [Open decisions](#open-decisions)).
 
 ## How it works
 
@@ -58,6 +58,7 @@ docker compose up --build -d
 2. Click **Register** and create an account. **Use a fake email and a throwaway password.**
 3. You are returned to the app, logged in. The footer shows "Backend recognises you as <username>".
 4. Check that protection works: `curl -i http://localhost:5173/api/me` must return `401`.
+5. Conference creation requires the `chair` realm role, which new accounts do not get automatically. In the admin console open **Users**, select your account, then **Role mapping → Assign role → chair**. Without it the Conferences page shows the list but not the creation form, and `POST /api/conferences` returns `403`.
 
 Every developer runs their own Keycloak, so accounts are not shared between machines.
 
