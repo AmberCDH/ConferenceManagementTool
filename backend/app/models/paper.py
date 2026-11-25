@@ -74,9 +74,6 @@ class PaperMetadata:
         }
 
 
-ExtractedMetadata = PaperMetadata
-
-
 def parse_user(value: object) -> str:
     """Validate the authenticated user's subject, never a client-supplied id."""
     return _required({"userId": value}, "userId", MAX_USER_ID)

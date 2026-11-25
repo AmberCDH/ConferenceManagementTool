@@ -707,7 +707,7 @@ def test_upload_pdf_with_single_paper_author(client):
     assert upload.status_code == 201
     pdf = upload.json["pdf"]
 
-    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"})
+    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
     assert extracted.status_code == 200
     assert extracted.json["authors"] == "Alice Wonderland"
 
@@ -745,7 +745,7 @@ def test_upload_pdf_with_multiple_paper_authors(client):
     assert upload.status_code == 201
     pdf = upload.json["pdf"]
 
-    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"})
+    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
     assert extracted.status_code == 200
     assert extracted.json["authors"] == authors
 
@@ -774,7 +774,7 @@ def test_upload_pdf_with_missing_data_no_author_and_no_clear_abstract(client):
     assert upload.status_code == 201
     pdf = upload.json["pdf"]
 
-    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"})
+    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
     assert extracted.status_code == 200
     assert extracted.json == {
         "title": "Unstructured Notes on Quantum Computing",
@@ -805,7 +805,7 @@ def test_upload_pdf_with_special_characters_in_authors_and_text(client):
     assert upload.status_code == 201
     pdf = upload.json["pdf"]
 
-    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"})
+    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
     assert extracted.status_code == 200
     assert extracted.json["title"] == special_title
     assert extracted.json["authors"] == special_authors
@@ -838,7 +838,7 @@ def test_upload_encrypted_pdf_file_is_rejected_on_extraction(client):
 
     extracted = client.post(
         "/api/papers/extract-metadata",
-        json={"pdf": upload.json["pdf"], "userId": "user-1"},
+        json={"pdf": upload.json["pdf"]},
     )
     assert extracted.status_code == 400
     assert extracted.json == {"error": "encrypted PDFs are not supported"}
@@ -889,7 +889,7 @@ def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client,
     # 1. Verify heuristic PDF extraction maps each section to the right field accurately
     extracted = client.post(
         "/api/papers/extract-metadata",
-        json={"pdf": pdf, "userId": "user-1"},
+        json={"pdf": pdf},
     )
     assert extracted.status_code == 200
     assert extracted.json == {
@@ -916,7 +916,7 @@ def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client,
     )
     ai_extracted = client.post(
         "/api/papers/extract-metadata",
-        json={"pdf": pdf, "userId": "user-1"},
+        json={"pdf": pdf},
     )
     assert ai_extracted.status_code == 200
     assert ai_extracted.json == {
@@ -931,7 +931,7 @@ def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client,
 def test_author_can_manually_change_fields_after_auto_population(client):
     """Author can manually change fields after auto-population."""
     pdf, _ = _upload(client)
-    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"})
+    extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
     assert extracted.status_code == 200
 
     submitted = client.post(
@@ -982,7 +982,7 @@ def test_process_times_out_after_5_minutes_without_ai_success_and_shows_error(ap
     monkeypatch.setattr("app.services.ollama_adapter.urlopen", timed_out_urlopen)
     response = client.post(
         "/api/papers/extract-metadata",
-        json={"pdf": pdf, "userId": "user-1"},
+        json={"pdf": pdf},
     )
     # Expects a 60s AI timeout configuration and an HTTP timeout/service error (503/504)
     assert timeout_used == [60.0]
@@ -1038,7 +1038,7 @@ def test_pdfs_are_screened_on_malicious_content_and_rejected_for_sql_queries(cli
     if upload.status_code == 201:
         extract = client.post(
             "/api/papers/extract-metadata",
-            json={"pdf": upload.json["pdf"], "userId": "user-1"},
+            json={"pdf": upload.json["pdf"]},
         )
         assert extract.status_code == 400
         assert extract.json == {"error": "the PDF contains potentially malicious content"}
@@ -1088,7 +1088,7 @@ def test_upload_and_extract_accept_academic_pdf_with_open_action_prose_and_math(
     assert upload.status_code == 201
     extracted = client.post(
         "/api/papers/extract-metadata",
-        json={"pdf": upload.json["pdf"], "userId": "user-1"},
+        json={"pdf": upload.json["pdf"]},
     )
     assert extracted.status_code == 200
     assert "select 50 samples from the dataset where" in extracted.json["abstract"]
@@ -1200,7 +1200,7 @@ def test_extract_metadata_uses_ai_when_configured_and_falls_back_on_outage(app, 
 
     monkeypatch.setattr(OllamaAdapter, "generate_json", fake_generate_json)
     response = client.post(
-        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"},
+        "/api/papers/extract-metadata", json={"pdf": pdf},
     )
     assert response.status_code == 200
     assert response.json == {
@@ -1217,7 +1217,7 @@ def test_extract_metadata_uses_ai_when_configured_and_falls_back_on_outage(app, 
 
     monkeypatch.setattr(OllamaAdapter, "generate_json", failing_generate_json)
     fallback_response = client.post(
-        "/api/papers/extract-metadata", json={"pdf": pdf, "userId": "user-1"},
+        "/api/papers/extract-metadata", json={"pdf": pdf},
     )
     assert fallback_response.status_code == 200
     assert fallback_response.json == {

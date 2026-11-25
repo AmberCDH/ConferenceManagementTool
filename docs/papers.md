@@ -11,7 +11,7 @@ The paper workflow follows the architecture diagram's layers:
 | `OllamaAdapter` | `backend/app/services/ollama_adapter.py` |
 | `PaperService` | `backend/app/services/paper_service.py` |
 | `PaperRepository` | `backend/app/repositories/paper_repository.py` |
-| `CreatePaper` / `ExtractedMetadata` | `backend/app/models/paper.py` |
+| `CreatePaper` / `PaperMetadata` | `backend/app/models/paper.py` |
 | `Paper` table | `backend/app/models/schema.py` |
 
 The facade delegates to focused modules: `pdf_upload.py` validates the client filename, size and signature; `pdf_storage.py` owns the upload directory, atomic writes, uploader binding and reference lookup; `content_screening.py` screens PDFs, extracted text and metadata fields for executable PDF objects, scripts, URLs and SQL/prompt injection; `ai_extraction_service.py` and `ollama_adapter.py` extract metadata via an LLM when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are configured; `pdf_metadata.py` owns the page and text limits plus the heading heuristics used as a fallback; `pdf_sandbox.py` runs that parsing in a child process with a time and memory limit.
