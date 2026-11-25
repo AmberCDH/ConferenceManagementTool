@@ -8,13 +8,25 @@ When Vite runs on the host, the proxy target defaults to `http://127.0.0.1:5000`
 
 Add code when a feature needs it. Start with a route and a model; extract business logic into a separate module when it becomes substantial. There is no need for a generic repository layer, a microservice per feature or placeholder modules for every future requirement.
 
-## Follow the Conferences example
+## Conference creation and discovery
 
-1. [The Flask route](../backend/app/routes/conferences.py) handles `GET /api/conferences` and returns a sample conference as JSON. Other controllers go in `backend/app/routes/`, one file per feature to start.
+1. [The Flask route](../backend/app/routes/conferences.py) lists saved conferences with `GET /api/conferences` and creates them with `POST /api/conferences`. The POST body has `name`, `description`, `submissionDeadline` and `reviewDeadline`. Send ISO 8601 timestamps with a UTC offset or `Z`.
 2. [The app factory](../backend/app/__init__.py) registers the Flask blueprint so the URL works.
 3. [The React component](../frontend/src/features/conferences/ConferenceList.tsx) requests the route and renders the result. Keep components and requests for a feature in its `frontend/src/features/` folder.
 
-Open <http://localhost:5173/#conferences> to see the example. Open <http://localhost:5173/api/conferences> to inspect the response directly. The sample data lives in the route. Add access checks before returning real conference records.
+Conference creation and discovery require a Keycloak login. Both routes use `@login_required`, and [conferenceApi.ts](../frontend/src/features/conferences/conferenceApi.ts) sends the token through `apiFetch`. `GET /api/conferences` returns `canCreate`, which is true only when `chair` is present in `realm_access.roles`. The React page shows a login prompt when the visitor is anonymous and hides the creation form from a logged-in non-chair.
+
+`userId` is always the authenticated `sub`. On first creation, the API creates the missing application profile from the verified `given_name`, `family_name`, and `email` claims in the same transaction, and returns `422` when those claims are incomplete.
+
+The Submissions page reads the selected conference from `#submissions?conference=<id>`. The paper submission feature can use this ID when it connects its upload form.
+
+### Chair submission list
+
+The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.
+
+The catalog and submissions endpoints use the shared Keycloak login verifier. The frontend sends the bearer token through the shared API client. The backend tests exercise the routes using bearer tokens with controlled Keycloak claims.
+
+When integrating the paper submission writer, pass the selected `conferenceId` to the backend and persist it on `Submission` in the same transaction as the paper. Use the signed-in submitter's ID for `Submission.userId`. The Chair view reads `Submission.status`, so later review, decision and withdrawal workflows should update that submission's status.
 
 ## Errors
 

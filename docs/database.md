@@ -9,16 +9,22 @@ Each table has a `varchar(255)` primary key called `ID` and two timestamp column
 | Table | Other columns |
 | --- | --- |
 | `Users` | `firstname`, `lastname`, `email` |
-| `Conference` | `userId` → `Users.ID`, `SubmissionId` → `Submission.ID`, `deadline`, `website`, `title`, `description` |
-| `Submission` | `userId` → `Users.ID`, `paperId` → `Papers.ID` |
+| `Conference` | `userId` → `Users.ID`, `deadline`, `website`, `title`, `description`, `reviewDeadline` |
+| `Submission` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `conferenceId` → `Conference.ID`, `status` |
 | `Papers` | `userId` → `Users.ID`, `pdf`, `title`, `abstract`, `summary`, `conclusion`, `authors`, `desicion` |
 | `Feedback` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `score`, `commentary` |
 
 SQL names preserve the ERD's spelling and case, including `Papers.desicion`. The Python model exposes that column as `Paper.decision`. Quote names containing uppercase letters when writing SQL, for example `SELECT "ID" FROM "Users";`.
 
+Conference deadlines are stored as UTC timestamps. `deadline` is the submission deadline. The US-05 migration adds `reviewDeadline`, which is required when creating a conference and may be null on older rows. When present, it must be later than `deadline`.
+
+`Conference.userId` is nullable in revision `0004_allow_unowned_conferences` for rows created before login was required. New rows always store the authenticated subject; rows that predate the change keep their ownerless state.
+
 PostgreSQL uses unbounded `varchar` for the diagram's `varchar(max)` and `text` for `mediumtext`. `Feedback.score` is an integer.
 
-The migration follows the diagram's listed foreign-key columns. A `Conference` row therefore has a single optional `SubmissionId`, although the relationship line in the ERD suggests one conference can have many submissions. If the team needs that relationship, update the ERD and schema together in a later migration.
+Revision `0006_submission_conference` implements the one-to-many relationship shown in the ERD. It moves each existing `Conference.SubmissionId` link to the indexed `Submission.conferenceId` column. Legacy submissions without a conference stay unlinked. If multiple conferences point to the same legacy submission, the migration stops so the team can resolve the link. Downgrading stops if a conference has multiple submissions because the old schema can store only one.
+
+`Submission.status` defaults to `pending`. The migration copies an existing accepted or rejected paper decision only when the linked paper identifies one submission. Status changes should write to the submission for the selected conference.
 
 ## Apply migrations
 

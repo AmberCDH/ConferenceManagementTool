@@ -244,3 +244,4 @@ compose.override.yaml
 # AI agent system skills
 skills/
 
+backup.sql
