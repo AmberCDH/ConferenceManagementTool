@@ -4,8 +4,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0004_allow_unowned_conferences"
-down_revision = "0003_conference_deadlines"
+revision = "0005_allow_unowned_conferences"
+down_revision = "0004_paper_authors"
 branch_labels = None
 depends_on = None
 
