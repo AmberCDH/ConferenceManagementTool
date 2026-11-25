@@ -18,11 +18,18 @@ export type ConferenceInput = Pick<Conference, 'name' | 'description' | 'submiss
 export type ConferenceField = keyof ConferenceInput;
 export type FieldErrors = Partial<Record<ConferenceField, string>>;
 
+export type Decision = 'accepted' | 'rejected';
+export type RecordedPaper = { title: string; version: string };
+export type SavedDecision = { id: string; status: Decision; recordedPaper: RecordedPaper };
+
 export type ConferenceSubmission = {
   id: string;
   paperTitle: string;
+  paperVersion: string;
+  recordedPaper?: RecordedPaper;
   authorName: string;
   status: string;
+  decisionReleasedAt?: string | null;
 };
 
 export type ConferenceSubmissionsResponse = {
@@ -37,7 +44,7 @@ export class ConferenceRequestError extends Error {
 }
 
 const endpoint = '/api/conferences';
-const LOGIN_REQUIRED = 'Log in to view and create conferences.';
+const LOGIN_REQUIRED = 'Log in and try again.';
 
 export async function getConferences(signal: AbortSignal, forSubmission = false): Promise<ConferenceCatalog> {
   const url = forSubmission ? endpoint + '?view=submission' : endpoint;
@@ -67,7 +74,24 @@ export async function getConferenceSubmissions(
 
 async function readResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
   if (response.ok) return response.json();
-  const data: { error?: string; fields?: FieldErrors } = await response.json().catch(() => ({}));
-  if (response.status === 401) throw new ConferenceRequestError(LOGIN_REQUIRED, data.fields);
-  throw new ConferenceRequestError(response.status < 500 && data.error ? data.error : fallbackMessage, data.fields);
+  const data: { error?: string; fields?: FieldErrors; referenceId?: string } = await response.json().catch(() => ({}));
+  let message = fallbackMessage;
+  if (response.status === 401) message = LOGIN_REQUIRED;
+  else if (response.status < 500 && data.error) message = data.error;
+  throw new ConferenceRequestError(message + (data.referenceId ? ' Reference: ' + data.referenceId : ''), data.fields);
+}
+
+export async function recordDecision(
+  conferenceId: string,
+  submissionId: string,
+  decision: Decision,
+  paperVersion: string,
+): Promise<SavedDecision> {
+  const response = await apiFetch(endpoint + '/' + encodeURIComponent(conferenceId)
+    + '/submissions/' + encodeURIComponent(submissionId) + '/decision', {
+    method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, paperVersion }),
+  });
+  const data = await readResponse<{ submission: SavedDecision }>(response, 'Could not save the decision. Please retry.');
+  return data.submission;
 }

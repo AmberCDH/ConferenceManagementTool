@@ -21,13 +21,15 @@ after(async () => {
 });
 
 test('shows a clear empty state for an owned conference without submissions', () => {
-  const html = renderToStaticMarkup(createElement(SubmissionTable, { submissions: [] }));
+  const html = renderToStaticMarkup(createElement(SubmissionTable, { submissions: [], conferenceId: 'conference', onSaved: assert.fail }));
   assert.match(html, /No submissions yet/);
   assert.doesNotMatch(html, /<table/);
 });
 
 test('shows the title, submitting author and status for each submission', () => {
   const html = renderToStaticMarkup(createElement(SubmissionTable, {
+    conferenceId: 'conference',
+    onSaved: assert.fail,
     submissions: [
       { id: '1', paperTitle: 'First paper', authorName: 'Ada Author', status: 'pending' },
       { id: '2', paperTitle: 'Second paper', authorName: 'Alex Author', status: 'under_review' },

@@ -39,6 +39,7 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
 .card-top span { color: #42634d; }
 .workspace-card p { color: var(--muted); font-size: .91rem; margin-top: 10px; }
 .feature-page { max-width: 720px; padding-block: 12px; }
+.feature-page:has(.conference-submissions-table) { max-width: none; }
 .feature-page h1 { margin-top: 32px; }
 .back-link { color: #355a43; font-weight: 650; text-decoration: none; }
 .back-link:hover { text-decoration: underline; }
@@ -101,13 +102,14 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
 .conference-description { white-space: pre-wrap; }
 .conference-list > li + li { margin-top: 14px; }
 .conference-submissions-table { overflow-x: auto; margin-top: 12px; }
-.conference-submissions-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.conference-submissions-table table { min-width: 760px; width: 100%; border-collapse: collapse; text-align: left; }
 .conference-submissions-table th, .conference-submissions-table td {
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
+.recorded-paper { color: var(--muted); font-size: 0.9rem; }
 .site-footer { display: flex; align-items: center; gap: 14px; min-height: 64px; border-top: 1px solid var(--line); color: var(--muted); font-size: .86rem; }
 .connection { display: inline-flex; align-items: center; gap: 8px; }
 .connection::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #92988f; }
@@ -308,3 +310,7 @@ h2 { font-size: 1.42rem; letter-spacing: -.03em; }
   .step.active .step-marker::after { animation: none; border-right-color: currentColor; }
   .progress-fill { transition: none; }
 }
+
+.decision-form { display: grid; gap: 0.5rem; min-width: 12rem; }
+.decision-form select { padding: 0.5rem; font: inherit; }
+.decision-form p { margin: 0; }
