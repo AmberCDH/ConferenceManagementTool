@@ -452,23 +452,26 @@ def test_author_cannot_edit_another_authors_paper(client, other_client):
 
 def test_update_is_scoped_to_the_owner_in_the_write(app, client):
     paper = _submitted_paper(client)
+    paper_id = paper["id"]
+    assert isinstance(paper_id, str)
     with app.app_context():
         service = PaperService(PaperRepository())
-        assert service.update_paper(paper["id"], "user-2", {"title": "Hijacked"}) is None
+        assert service.update_paper(paper_id, "user-2", {"title": "Hijacked"}) is None
         assert service.update_paper("missing", "user-1", {"title": "Revised"}) is None
-        updated = service.update_paper(paper["id"], "user-1", {"title": "Revised"})
+        updated = service.update_paper(paper_id, "user-1", {"title": "Revised"})
     assert updated is not None
     assert updated.title == "Revised"
     assert updated.updated_at.isoformat() + "Z" != paper["updatedAt"]
-    assert client.get(f"/api/papers/{paper['id']}").json["title"] == "Revised"
+    assert client.get(f"/api/papers/{paper_id}").json["title"] == "Revised"
 
 
 def test_edits_to_different_fields_are_both_kept(app, client):
-    paper = _submitted_paper(client)
+    paper_id = _submitted_paper(client)["id"]
+    assert isinstance(paper_id, str)
     with app.app_context():
         repository = PaperRepository()
-        title_edit = repository.find_by_id(paper["id"])
-        abstract_edit = repository.find_by_id(paper["id"])
+        title_edit = repository.find_by_id(paper_id)
+        abstract_edit = repository.find_by_id(paper_id)
         assert title_edit is not None and abstract_edit is not None
 
         # Both requests read the paper before either write lands.
@@ -479,7 +482,7 @@ def test_edits_to_different_fields_are_both_kept(app, client):
             abstract_edit.id, {"abstract": "Revised abstract"}, datetime(2026, 1, 2),
         )
 
-        stored = repository.find_by_id(paper["id"])
+        stored = repository.find_by_id(paper_id)
         assert stored is not None
         assert stored.title == "Revised title"
         assert stored.abstract == "Revised abstract"

@@ -96,9 +96,13 @@ def test_conference_uses_verified_chair_and_is_discoverable_by_author(app, chair
 
     with Session(app.extensions["db_engine"]) as session:
         conference = session.get(Conference, created["id"])
+        assert conference is not None
         assert conference.user_id == CHAIR["sub"]
+        assert conference.review_deadline is not None
         assert conference.review_deadline.replace(tzinfo=UTC) == datetime.fromisoformat(created["reviewDeadline"])
-        assert session.get(User, CHAIR["sub"]).email == CHAIR["email"]
+        chair = session.get(User, CHAIR["sub"])
+        assert chair is not None
+        assert chair.email == CHAIR["email"]
         assert session.get(User, AUTHOR["sub"]) is None
 
     summary = {field: created[field] for field in ("id", "name", "description", "submissionDeadline")}
@@ -168,7 +172,7 @@ def test_review_deadline_must_be_strictly_later(app, chair_client, details, diff
 def test_deadline_is_still_checked_when_the_post_arrives(app, chair_client, details, monkeypatch):
     class RequestTime(datetime):
         @classmethod
-        def now(cls, tz):
+        def now(cls, tz=None):
             return datetime(2028, 2, 9, 13, 32, tzinfo=UTC).astimezone(tz)
 
     monkeypatch.setattr("app.routes.conferences.datetime", RequestTime)

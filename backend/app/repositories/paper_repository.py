@@ -1,8 +1,10 @@
 """Persistence for papers, mirroring PaperRepository in the class diagram."""
 
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
@@ -34,7 +36,7 @@ class PaperRepository:
                 .where(Paper.id == paper_id)
                 .values(**changes, updated_at=updated_at),
             )
-            if result.rowcount == 0:
+            if cast(CursorResult, result).rowcount == 0:
                 return None
             return session.get(Paper, paper_id)
 
@@ -51,6 +53,6 @@ class PaperRepository:
                 .where(Paper.id == paper_id, Paper.user_id == owner)
                 .values(**changes, updated_at=updated_at),
             )
-            if result.rowcount == 0:
+            if cast(CursorResult, result).rowcount == 0:
                 return None
             return session.get(Paper, paper_id)
