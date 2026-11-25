@@ -49,6 +49,15 @@
   "roles": {
     "realm": [
       {
+        "id": "5e43b955-fbf5-4d08-a8c6-d64b180ea2bd",
+        "name": "chair",
+        "description": "Create and manage conferences",
+        "composite": false,
+        "clientRole": false,
+        "containerId": "239efbd7-80e1-4be8-839e-2f42e8bd0aa6",
+        "attributes": {}
+      },
+      {
         "id": "cd2d4e24-034a-48c9-ba51-15cb7d9a1bcb",
         "name": "uma_authorization",
         "description": "${role_uma_authorization}",

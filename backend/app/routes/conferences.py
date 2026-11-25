@@ -6,25 +6,15 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.auth import login_required
 from app.db import get_engine
 from app.models import Conference, User
 
 bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
 
 
-@bp.before_request
-def check_conference_identity():
-    # TODO(auth): run the shared login verifier here for both routes and remove
-    # the anonymous return. The verifier populates Flask's g.claims.
-    claims = g.get("claims")
-    if claims is None:
-        return None
-    subject = claims.get("sub") if isinstance(claims, dict) else None
-    if not isinstance(subject, str) or not subject.strip() or len(subject) > 255:
-        return {"error": "Log in to view or create conferences."}, 401
-
-
 @bp.get("")
+@login_required
 def list_conferences():
     with Session(get_engine()) as session:
         conferences = session.scalars(
@@ -37,6 +27,7 @@ def list_conferences():
 
 
 @bp.post("")
+@login_required
 def create_conference():
     if not _can_create_conference():
         return {"error": "Only chairs can create a conference."}, 403
@@ -56,10 +47,10 @@ def create_conference():
     if errors:
         return {"error": "Check the highlighted fields.", "fields": errors}, 400
 
-    claims = g.get("claims")
-    chair_id = claims["sub"] if claims is not None else None
+    claims = g.claims
+    chair_id = claims["sub"]
     with Session(get_engine()) as session, session.begin():
-        if claims is not None and not _ensure_chair_profile(session, claims, now):
+        if not _ensure_chair_profile(session, claims, now):
             return {"error": "Complete your first name, last name and email before creating a conference."}, 422
 
         conference = Conference(
@@ -81,9 +72,8 @@ def create_conference():
 
 def _can_create_conference() -> bool:
     claims = g.get("claims")
-    # TODO(auth): require a verified Chair once the login verifier is wired in.
-    if claims is None:
-        return True
+    if not isinstance(claims, dict):
+        return False
     realm_access = claims.get("realm_access")
     roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
     return isinstance(roles, list) and "chair" in roles

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { keycloak } from '../../auth';
 import ConferenceForm from './ConferenceForm';
 import { ConferenceRequestError, getConferences } from './conferenceApi';
 import type { Conference, ConferenceCatalog } from './conferenceApi';
@@ -13,6 +14,7 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
+    if (!keycloak.authenticated) return;
     const controller = new AbortController();
     getConferences(controller.signal)
       .then((data) => { if (!controller.signal.aborted) setCatalog(data); })
@@ -34,6 +36,16 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
     });
   }
 
+  if (!keycloak.authenticated) {
+    return (
+      <section className="feature-plan" aria-labelledby="conference-login-title">
+        <h2 id="conference-login-title">Conferences</h2>
+        <p>Log in to view conferences and to create one if you are a chair.</p>
+        <button type="button" onClick={() => keycloak.login()}>Log in</button>
+      </section>
+    );
+  }
+
   if (loadError) return <p className="feature-plan" role="status">{loadError}</p>;
   if (!catalog) return <p className="feature-plan" role="status">Loading conferences…</p>;
 
@@ -52,7 +64,9 @@ export default function ConferenceList({ selectedId }: ConferenceListProps) {
 
   return (
     <>
-      {catalog.canCreate && <ConferenceForm onCreated={addConference} />}
+      {catalog.canCreate
+        ? <ConferenceForm onCreated={addConference} />
+        : <p className="feature-plan">Only chairs can create a conference.</p>}
       <section className="feature-plan" aria-labelledby="conference-list-title">
         <h2 id="conference-list-title">Conferences</h2>
         {catalog.conferences.length === 0 ? <p>No conferences to show.</p> : (

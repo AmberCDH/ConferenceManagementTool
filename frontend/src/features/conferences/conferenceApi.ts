@@ -1,3 +1,5 @@
+import { apiFetch } from '../../api';
+
 export type Conference = {
   id: string;
   name: string;
@@ -21,15 +23,15 @@ export class ConferenceRequestError extends Error {
 }
 
 const endpoint = '/api/conferences';
+const LOGIN_REQUIRED = 'Log in to view and create conferences.';
 
-// TODO(auth): use the shared authenticated apiFetch helper for both requests.
 export async function getConferences(signal: AbortSignal): Promise<ConferenceCatalog> {
-  const response = await fetch(endpoint, { signal, headers: { Accept: 'application/json' } });
+  const response = await apiFetch(endpoint, { signal, headers: { Accept: 'application/json' } });
   return readResponse<ConferenceCatalog>(response, 'Could not load conferences.');
 }
 
 export async function createConference(conference: ConferenceInput): Promise<Conference> {
-  const response = await fetch(endpoint, {
+  const response = await apiFetch(endpoint, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(conference),
@@ -41,5 +43,6 @@ export async function createConference(conference: ConferenceInput): Promise<Con
 async function readResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
   if (response.ok) return response.json();
   const data: { error?: string; fields?: FieldErrors } = await response.json().catch(() => ({}));
+  if (response.status === 401) throw new ConferenceRequestError(LOGIN_REQUIRED, data.fields);
   throw new ConferenceRequestError(response.status < 500 && data.error ? data.error : fallbackMessage, data.fields);
 }

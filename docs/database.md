@@ -18,7 +18,7 @@ SQL names preserve the ERD's spelling and case, including `Papers.desicion`. The
 
 Conference deadlines are stored as UTC timestamps. `deadline` is the submission deadline. The US-05 migration adds `reviewDeadline`, which is required when creating a conference and may be null on older rows. When present, it must be later than `deadline`.
 
-`Conference.userId` is nullable during the login-free phase. Assign owners to anonymous conferences before downgrading revision `0004_allow_unowned_conferences`.
+`Conference.userId` is nullable in revision `0004_allow_unowned_conferences` for rows created before login was required. New rows always store the authenticated subject; rows that predate the change keep their ownerless state.
 
 PostgreSQL uses unbounded `varchar` for the diagram's `varchar(max)` and `text` for `mediumtext`. `Feedback.score` is an integer.
 

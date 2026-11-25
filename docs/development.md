@@ -14,9 +14,9 @@ Add code when a feature needs it. Start with a route and a model; extract busine
 2. [The app factory](../backend/app/__init__.py) registers the Flask blueprint so the URL works.
 3. [The React component](../frontend/src/features/conferences/ConferenceList.tsx) requests the route and renders the result. Keep components and requests for a feature in its `frontend/src/features/` folder.
 
-Conference creation and discovery currently work without login. The `TODO(auth)` markers in the conference routes and [conferenceApi.ts](../frontend/src/features/conferences/conferenceApi.ts) show where to wire in the shared token verifier and authenticated requests. The verifier should populate Flask's `g.claims`. The creation check expects `chair` in `realm_access.roles` when a verified identity is present.
+Conference creation and discovery require a Keycloak login. Both routes use `@login_required`, and [conferenceApi.ts](../frontend/src/features/conferences/conferenceApi.ts) sends the token through `apiFetch`. `GET /api/conferences` returns `canCreate`, which is true only when `chair` is present in `realm_access.roles`. The React page shows a login prompt when the visitor is anonymous and hides the creation form from a logged-in non-chair.
 
-Anonymous conferences are saved with a null `userId`. With a verified Chair, `sub` becomes the owner. On first creation, the API can initialize a missing application profile from the verified `given_name`, `family_name`, and `email` claims in the same transaction.
+`userId` is always the authenticated `sub`. On first creation, the API creates the missing application profile from the verified `given_name`, `family_name`, and `email` claims in the same transaction, and returns `422` when those claims are incomplete.
 
 The Submissions page reads the selected conference from `#submissions?conference=<id>`. The paper submission feature can use this ID when it connects its upload form.
 
