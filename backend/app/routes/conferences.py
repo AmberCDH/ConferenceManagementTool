@@ -52,7 +52,7 @@ def create_conference():
     review_deadline = _deadline(payload, "reviewDeadline", now, errors)
     if submission_deadline and review_deadline and review_deadline <= submission_deadline:
         errors["reviewDeadline"] = "The review deadline must be later than the submission deadline."
-    if errors:
+    if errors or submission_deadline is None or review_deadline is None:
         return {"error": "Check the highlighted fields.", "fields": errors}, 400
 
     claims = g.claims
@@ -73,7 +73,7 @@ def create_conference():
         )
         session.add(conference)
         result = _conference_summary(conference, chair_id)
-        result["reviewDeadline"] = _utc_string(conference.review_deadline)
+        result["reviewDeadline"] = _utc_string(review_deadline)
 
     return {"conference": result}, 201
 
@@ -141,10 +141,10 @@ def _ensure_chair_profile(session: Session, claims: dict, now: datetime) -> bool
 
     # Two requests from a new chair can initialize the same application profile.
     session.execute(
-        insert(User.__table__).values({
-            "ID": subject, "firstname": firstname, "lastname": lastname, "email": email,
-            "createdAt": now, "updatedAt": now,
-        }).on_conflict_do_nothing(index_elements=[User.__table__.c.ID])
+        insert(User).values(
+            id=subject, firstname=firstname, lastname=lastname, email=email,
+            created_at=now, updated_at=now,
+        ).on_conflict_do_nothing(index_elements=[User.id])
     )
     return True
 
