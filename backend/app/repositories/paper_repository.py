@@ -67,7 +67,7 @@ class PaperRepository:
             result = session.execute(
                 update(Paper)
                 .where(Paper.id == paper_id, Paper.user_id == owner)
-                .values(**changes, updated_at=updated_at),
+                .values(**changes, updated_at=updated_at, metadata_version=str(uuid4())),
             )
             if cast(CursorResult, result).rowcount == 0:
                 return None

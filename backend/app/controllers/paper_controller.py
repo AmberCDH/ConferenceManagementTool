@@ -77,7 +77,7 @@ def _upload_reference(payload: object) -> str:
 
 
 def _author_view(paper: Paper) -> dict[str, object]:
-    """Serialize a paper for its author. The recorded decision is reviewer-only."""
+    """Serialize author-facing paper metadata without exposing private decisions."""
     return {
         "id": paper.id,
         "userId": paper.user_id,

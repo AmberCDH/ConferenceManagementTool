@@ -69,7 +69,7 @@ A submitted paper is returned as:
 }
 ```
 
-`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `authors` cannot be cleared: `null`, an empty string or a whitespace-only value returns `400 authors is required`. `userId`, `pdf`, `conferenceId` and `desicion` cannot be changed through the paper metadata endpoint.
+`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `authors` cannot be cleared: `null`, an empty string or a whitespace-only value returns `400 authors is required`. `userId`, `pdf`, `conferenceId` and `desicion` cannot be changed through the paper metadata endpoint. Chairs record private outcomes on the linked submission.
 
 ## Decision states
 

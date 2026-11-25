@@ -108,7 +108,7 @@ def test_chair_sees_only_submissions_linked_to_the_selected_conference(app):
         for paper_id, title in (("paper-1", "First paper"), ("paper-2", "Second paper")):
             session.add(Paper(
                 id=paper_id, user_id="author", pdf="test.pdf", title=title, abstract="Test",
-                authors="Ada Author", **timestamps,
+                authors="Ada Author", metadata_version=paper_id, **timestamps,
             ))
         session.flush()
         session.add_all([
@@ -126,12 +126,12 @@ def test_chair_sees_only_submissions_linked_to_the_selected_conference(app):
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "private, no-store"
     assert response.json["submissions"] == [
-        {"id": "own-1", "paperTitle": "First paper", "authorName": "Ada Author", "status": "pending"},
-        {"id": "own-2", "paperTitle": "Second paper", "authorName": "First Chair", "status": "accepted"},
+        {"id": "own-1", "paperTitle": "First paper", "paperVersion": "paper-1", "authorName": "Ada Author", "status": "pending"},
+        {"id": "own-2", "paperTitle": "Second paper", "paperVersion": "paper-2", "authorName": "First Chair", "status": "accepted"},
     ]
     client = signed_in_client(app, "chair-2", "chair")
     assert submissions(client, "conference-2").json["submissions"] == [
-        {"id": "other", "paperTitle": "Second paper", "authorName": "Ada Author", "status": "rejected"},
+        {"id": "other", "paperTitle": "Second paper", "paperVersion": "paper-2", "authorName": "Ada Author", "status": "rejected"},
     ]
 
 

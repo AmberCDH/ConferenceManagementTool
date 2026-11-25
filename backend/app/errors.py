@@ -1,6 +1,9 @@
 """Typed API failures and the class that serializes every failure as JSON."""
 
-from flask import Flask
+from functools import wraps
+from uuid import uuid4
+
+from flask import Flask, g
 from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
@@ -54,6 +57,16 @@ class ServiceUnavailable(ApiError):
     status_code = 503
 
 
+def with_error_reference(view):
+    """Enable correlation IDs for routes that expose them in the JSON contract."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        g.include_error_reference = True
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 class ErrorHandler:
     """Owns the JSON error contract and the mapping from exceptions to responses."""
 
@@ -66,7 +79,7 @@ class ErrorHandler:
         app.register_error_handler(HTTPException, self._http_error)
 
     def _api_error(self, error: ApiError):
-        return {"error": error.message}, error.status_code
+        return self._body(error.message, error.status_code), error.status_code
 
     def _integrity_error(self, error: IntegrityError):
         self.app.logger.warning(
@@ -84,9 +97,18 @@ class ErrorHandler:
 
     def _http_error(self, error: HTTPException):
         response = error.get_response()
-        response.data = self.app.json.dumps({"error": error.name})
+        response.data = self.app.json.dumps(self._body(error.name, response.status_code))
         response.content_type = "application/json"
         return response
+
+
+    def _body(self, message: str, status: int) -> dict[str, str]:
+        body = {"error": message}
+        if g.get("include_error_reference"):
+            reference = str(uuid4())
+            self.app.logger.warning("API request failed status=%s reference_id=%s", status, reference)
+            body["referenceId"] = reference
+        return body
 
 
 def _constraint(error: IntegrityError) -> str | None:

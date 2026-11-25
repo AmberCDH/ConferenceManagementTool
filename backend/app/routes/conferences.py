@@ -4,11 +4,15 @@ from uuid import uuid4
 from flask import Blueprint, g, request
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.auth import login_required
 from app.db import get_engine
-from app.models import Conference, Paper, Submission, User
+from app.errors import (
+    Conflict, Forbidden, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
+)
+from app.models import Conference, DecisionAudit, DecisionPaperRevision, Paper, Submission, User
 
 bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
 
@@ -93,12 +97,16 @@ def list_conference_submissions(conference_id: str):
         rows = session.execute(
             select(
                 Conference.title.label("conference_name"), Submission.id.label("submission_id"),
-                Paper.title.label("paper_title"), User.firstname, User.lastname, Submission.status,
+                Paper.title.label("paper_title"), Paper.metadata_version.label("paper_version"),
+                User.firstname, User.lastname, Submission.status, Submission.decision_released_at,
+                DecisionPaperRevision.title.label("recorded_title"),
+                DecisionPaperRevision.paper_version.label("recorded_version"),
             )
             .select_from(Conference)
             .outerjoin(Submission, Submission.conference_id == Conference.id)
             .outerjoin(Paper, Paper.id == Submission.paper_id)
             .outerjoin(User, User.id == Submission.user_id)
+            .outerjoin(DecisionPaperRevision, DecisionPaperRevision.id == Submission.decision_revision_id)
             .where(Conference.id == conference_id, Conference.user_id == claims["sub"])
             .order_by(Submission.created_at.desc(), Submission.id)
         ).all()
@@ -112,12 +120,100 @@ def list_conference_submissions(conference_id: str):
             {
                 "id": row.submission_id,
                 "paperTitle": row.paper_title,
+                "paperVersion": row.paper_version,
+                **({"recordedPaper": {"title": row.recorded_title, "version": row.recorded_version}}
+                   if row.recorded_version is not None else {}),
                 "authorName": f"{row.firstname} {row.lastname}".strip(),
                 "status": row.status,
+                **({"decisionReleasedAt": _utc_string(row.decision_released_at)}
+                   if row.decision_released_at is not None else {}),
             }
             for row in rows if row.submission_id is not None
         ],
     }, 200, {"Cache-Control": "private, no-store"}
+
+
+@bp.put("/<conference_id>/submissions/<submission_id>/decision")
+@with_error_reference
+@login_required
+def record_decision(conference_id: str, submission_id: str):
+    """US-09: only the owning chair may record an unreleased decision."""
+    claims = g.claims
+    if not _has_chair_role(claims):
+        raise Forbidden("Only chairs can record decisions.")
+    payload = request.get_json(silent=True)
+    decision = payload.get("decision") if isinstance(payload, dict) else None
+    if decision not in ("accepted", "rejected"):
+        raise ValidationError("Select Accepted or Rejected.")
+    version = payload.get("paperVersion") if isinstance(payload, dict) else None
+    if not isinstance(version, str) or not 1 <= len(version) <= 255:
+        raise ValidationError("A paper version is required. Refresh the submission list and try again.")
+
+    try:
+        with Session(get_engine()) as session, session.begin():
+            # Lock both records so ownership and withdrawal cannot change during this save.
+            submission = session.scalar(
+                select(Submission).join(Conference, Conference.id == Submission.conference_id)
+                .where(Conference.id == conference_id, Conference.user_id == claims["sub"],
+                       Submission.id == submission_id).with_for_update()
+            )
+            if submission is None:
+                raise NotFound("Submission not found.")
+            if submission.status == "withdrawn":
+                raise Conflict("Withdrawn submissions cannot receive a decision.")
+            if submission.decision_released_at is not None:
+                raise Conflict("Released decisions cannot be changed.")
+            revision = _record_reviewed_decision(session, submission, claims["sub"], decision, version)
+            result = {
+                "id": submission.id,
+                "status": submission.status,
+                "recordedPaper": {"title": revision.title, "version": revision.paper_version},
+            }
+        return {"submission": result}, 200, {"Cache-Control": "private, no-store"}
+    except SQLAlchemyError:
+        raise ServiceUnavailable("Could not save the decision. Please retry.") from None
+
+
+def _record_reviewed_decision(
+    session: Session, submission: Submission, actor_id: str, decision: str, version: str,
+) -> DecisionPaperRevision:
+    if submission.status == decision and submission.decision_revision_id is not None:
+        recorded = session.get(DecisionPaperRevision, submission.decision_revision_id)
+        if recorded is not None and recorded.paper_version == version:
+            return recorded
+
+    # Author metadata updates lock the same paper row through their UPDATE.
+    paper = session.get(Paper, submission.paper_id, with_for_update=True)
+    if paper is None:
+        raise NotFound("Submission paper not found.")
+    if paper.metadata_version != version:
+        raise Conflict("The paper changed. Refresh the submission list before recording a decision.")
+
+    now = datetime.now(UTC).replace(tzinfo=None)
+    revision = DecisionPaperRevision(
+        id=str(uuid4()),
+        paper_version=paper.metadata_version,
+        pdf=paper.pdf,
+        title=paper.title,
+        authors=paper.authors,
+        abstract=paper.abstract,
+        summary=paper.summary,
+        conclusion=paper.conclusion,
+    )
+    session.add(revision)
+    session.flush()
+    submission.status = decision
+    submission.updated_at = now
+    submission.decision_revision_id = revision.id
+    session.add(DecisionAudit(
+        id=str(uuid4()),
+        actor_id=actor_id,
+        submission_id=submission.id,
+        action=decision,
+        created_at=now,
+        paper_revision_id=revision.id,
+    ))
+    return revision
 
 
 def _can_create_conference() -> bool:
