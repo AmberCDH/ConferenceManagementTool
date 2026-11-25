@@ -66,7 +66,7 @@ A submitted paper is returned as:
 }
 ```
 
-`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `userId`, `pdf` and `desicion` are not writable; reviewer roles will change the decision later, and an authorized release will add the decision to the reviewer response.
+`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `authors` cannot be cleared: `null`, an empty string or a whitespace-only value returns `400 authors is required`. `userId`, `pdf` and `desicion` are not writable; reviewer roles will change the decision later, and an authorized release will add the decision to the reviewer response.
 
 ## Decision states
 
@@ -85,6 +85,7 @@ New papers start as `pending`. `PaperService.decide()` is the only writer of the
 - Uploads must have a `.pdf` filename, start with the `%PDF-` signature, and be at most 10 MB.
 - File names and `userId` values containing Unicode direction controls (for example U+202E, which Windows uses to display a `.exe` as `.pdf`) are rejected.
 - Extracted text is never used to resolve a path: every requester supplies a reference returned by the upload endpoint, and the reference is only valid for the user who uploaded it.
+- `POST /api/papers` requires `pdf`, `title`, `abstract` and `authors`; `authors` is single-line and limited to 2,000 characters, and `PATCH` rejects a value that would clear it.
 - Text fields reject control characters. Newlines and tabs are accepted in `abstract`, `summary` and `conclusion` only.
 - Stored files use random UUID names, restrictive permissions and are written atomically under `UPLOAD_DIR`. They are not served as static content.
 - Metadata extraction reads at most 10 pages and 200,000 characters, and rejects documents with more than 100 pages. It uses PDF document metadata first, then heading-based section extraction.
@@ -93,4 +94,17 @@ New papers start as `pending`. `PaperService.decide()` is the only writer of the
 - The API returns JSON errors with an `error` field. Invalid input returns 400, a database constraint violation returns a generic 422, and an unknown paper returns 404. The backend log names the violated constraint. Unknown-field errors list at most three shortened names.
 - The uploader is the token's `sub`; the client cannot choose it. `GET` and `PATCH` return `403` for a different authenticated user. Assigned-reviewer access and authorized downloads are still pending.
 
-`CreatePaper.authors` is stored in the nullable `Papers.authors` column added by migration `0003`; the original Task 2.1 table did not include it.
+`CreatePaper.authors` is required on submission and is stored in the `Papers.authors` column added by migration `0003`; the original Task 2.1 table did not include it. Revision `0004` fills missing authors with the uploader's account name and makes the column `NOT NULL`, so the database rejects a paper without an author list.
+
+## Frontend workflow
+
+`frontend/src/features/submissions/` implements the submission wizard behind the **Submissions** tab (`#submissions`). The page keeps the choice of file, the upload reference and the metadata fields, and walks through four screens:
+
+1. **Submit a Paper** – drop zone or file picker. The chosen file is validated client-side for the `.pdf` extension and the 10 MB limit; `Next` starts the upload.
+2. **Processing Your Paper** – upload and extraction run in sequence with a phase stepper. `Cancel` aborts the in-flight request with an `AbortController`.
+3. **Review Extracted Information** – the extracted values appear directly in editable fields (title, authors, abstract, summary, conclusion) beside a PDF preview, so they can be checked and corrected without switching screens. Title, authors and abstract are required; limits mirror `backend/app/models/paper.py`. An empty optional field is sent as `null`. `Back` and `Change File` return to the file picker.
+4. **Paper Submitted Successfully** – shows the new paper id and submission time.
+
+All requests use `apiFetch`, so they carry the Keycloak token, and the page asks the user to log in when `keycloak.authenticated` is false. The API calls live in `paperApi.ts`: `uploadPdf` (`POST /api/papers/pdf`), `extractMetadata` (`POST /api/papers/extract-metadata`) and `submitPaper` (`POST /api/papers`). Errors are read from the JSON `error` field and shown inline.
+
+Reusable components are in `frontend/src/components/`: `Button`, `Field` (`TextField`, `TextAreaField`), `Notice`, `FileDrop`, `ProgressSteps` and `Icon`. Their styles are in the paper submission block of `frontend/src/styles.css`.

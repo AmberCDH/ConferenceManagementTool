@@ -35,9 +35,9 @@ class CreatePaper:
     pdf: str
     title: str
     abstract: str
+    authors: str
     summary: str | None = None
     conclusion: str | None = None
-    authors: str | None = None
 
     @classmethod
     def from_payload(cls, payload: object, user_id: str) -> "CreatePaper":
@@ -47,9 +47,9 @@ class CreatePaper:
             pdf=_required(fields, "pdf", MAX_PDF_REFERENCE),
             title=_required(fields, "title", MAX_TITLE),
             abstract=_required(fields, "abstract", MAX_LONG_TEXT, multiline=True),
+            authors=_required(fields, "authors", MAX_AUTHORS),
             summary=_optional(fields, "summary", MAX_LONG_TEXT, multiline=True),
             conclusion=_optional(fields, "conclusion", MAX_LONG_TEXT, multiline=True),
-            authors=_optional(fields, "authors", MAX_AUTHORS),
         )
 
 
@@ -93,7 +93,8 @@ def parse_update_payload(payload: object) -> dict[str, str | None]:
     }
     changes: dict[str, str | None] = {}
     for key in fields:
-        changes[names[key]] = _optional(
+        parse = _required if key == "authors" else _optional
+        changes[names[key]] = parse(
             fields, key, _max_length(key), multiline=key in MULTILINE_FIELDS,
         )
     return changes

@@ -81,6 +81,7 @@ def _create_payload(pdf: str, **overrides) -> dict[str, object]:
         "pdf": pdf,
         "title": "Paper title",
         "abstract": "Paper abstract",
+        "authors": "Jane Doe",
     }
     payload.update(overrides)
     return payload
@@ -299,15 +300,25 @@ def test_submit_links_the_authenticated_user(app, client):
 
 @pytest.mark.parametrize("payload", [
     [],
-    {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract"},
-    {"pdf": "0" * 32 + ".pdf", "title": "", "abstract": "Abstract"},
-    {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "decision": "accepted"},
-    {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "desicion": "accepted"},
-    {"userId": "user-2", "pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract"},
+    {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "authors": "Jane Doe"},
+    {"pdf": "0" * 32 + ".pdf", "title": "", "abstract": "Abstract", "authors": "Jane Doe"},
+    {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "authors": "Jane Doe", "decision": "accepted"},
+    {"pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "authors": "Jane Doe", "desicion": "accepted"},
+    {"userId": "user-2", "pdf": "0" * 32 + ".pdf", "title": "Title", "abstract": "Abstract", "authors": "Jane Doe"},
 ])
 def test_submit_validates_the_request_entity(client, payload):
     response = client.post("/api/papers", json=payload)
     assert response.status_code == 400
+
+
+def test_submit_requires_authors(app, client):
+    pdf, _ = _upload(client)
+    for authors in (None, "", "   ", "Jane\nDoe"):
+        response = client.post("/api/papers", json=_create_payload(pdf, authors=authors))
+        assert response.status_code == 400
+        expected = "authors is required" if authors != "Jane\nDoe" else "authors contains unsupported characters"
+        assert response.json == {"error": expected}
+    assert _papers(app) == []
 
 
 def test_client_cannot_set_the_decision(client):
@@ -367,6 +378,17 @@ def test_unknown_field_error_is_bounded(client):
     assert message.startswith("unknown field(s): ")
     assert "and 497 more" in message
     assert len(message) < 200
+
+
+def test_update_cannot_clear_authors(client):
+    paper = _submitted_paper(client)
+    for authors in (None, "", "   "):
+        response = client.patch(
+            f"/api/papers/{paper['id']}", json={"authors": authors},
+        )
+        assert response.status_code == 400
+        assert response.json == {"error": "authors is required"}
+    assert client.get(f"/api/papers/{paper['id']}").json["authors"] == "Jane Doe"
 
 
 def test_update_validates_fields_and_requires_a_paper(client):

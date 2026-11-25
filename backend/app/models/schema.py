@@ -29,7 +29,7 @@ class Paper(Base):
     abstract: Mapped[str] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
     conclusion: Mapped[str | None] = mapped_column(Text)
-    authors: Mapped[str | None] = mapped_column(Text)
+    authors: Mapped[str] = mapped_column(Text)
     decision: Mapped[str | None] = mapped_column("desicion", String(255))
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime)
     updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime)

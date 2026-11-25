@@ -60,6 +60,9 @@ def test_erd_table_and_column_names(schema_engine):
         assert [column["name"] for column in schema.get_columns(table)] == columns
         assert schema.get_pk_constraint(table)["constrained_columns"] == ["ID"]
 
+    papers = {column["name"]: column for column in schema.get_columns("Papers")}
+    assert papers["authors"]["nullable"] is False
+
 
 def test_erd_foreign_keys(schema_engine):
     expected = {
