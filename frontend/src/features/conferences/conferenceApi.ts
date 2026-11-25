@@ -5,6 +5,7 @@ export type Conference = {
   name: string;
   description: string;
   submissionDeadline: string;
+  canViewSubmissions?: boolean;
 };
 
 export type ConferenceCatalog = {
@@ -12,9 +13,22 @@ export type ConferenceCatalog = {
   canCreate: boolean;
 };
 
-export type ConferenceInput = Omit<Conference, 'id'> & { reviewDeadline: string };
+export type ConferenceInput = Pick<Conference, 'name' | 'description' | 'submissionDeadline'>
+  & { reviewDeadline: string };
 export type ConferenceField = keyof ConferenceInput;
 export type FieldErrors = Partial<Record<ConferenceField, string>>;
+
+export type ConferenceSubmission = {
+  id: string;
+  paperTitle: string;
+  authorName: string;
+  status: string;
+};
+
+export type ConferenceSubmissionsResponse = {
+  conference: Pick<Conference, 'id' | 'name'>;
+  submissions: ConferenceSubmission[];
+};
 
 export class ConferenceRequestError extends Error {
   constructor(message: string, public readonly fields: FieldErrors = {}) {
@@ -25,8 +39,9 @@ export class ConferenceRequestError extends Error {
 const endpoint = '/api/conferences';
 const LOGIN_REQUIRED = 'Log in to view and create conferences.';
 
-export async function getConferences(signal: AbortSignal): Promise<ConferenceCatalog> {
-  const response = await apiFetch(endpoint, { signal, headers: { Accept: 'application/json' } });
+export async function getConferences(signal: AbortSignal, forSubmission = false): Promise<ConferenceCatalog> {
+  const url = forSubmission ? endpoint + '?view=submission' : endpoint;
+  const response = await apiFetch(url, { signal, headers: { Accept: 'application/json' } });
   return readResponse<ConferenceCatalog>(response, 'Could not load conferences.');
 }
 
@@ -38,6 +53,16 @@ export async function createConference(conference: ConferenceInput): Promise<Con
   });
   const data = await readResponse<{ conference: Conference }>(response, 'Could not save the conference.');
   return data.conference;
+}
+
+export async function getConferenceSubmissions(
+  conferenceId: string,
+  signal: AbortSignal,
+): Promise<ConferenceSubmissionsResponse> {
+  const response = await apiFetch(endpoint + '/' + encodeURIComponent(conferenceId) + '/submissions', {
+    signal, headers: { Accept: 'application/json' },
+  });
+  return readResponse<ConferenceSubmissionsResponse>(response, 'Could not load conference submissions.');
 }
 
 async function readResponse<T>(response: Response, fallbackMessage: string): Promise<T> {

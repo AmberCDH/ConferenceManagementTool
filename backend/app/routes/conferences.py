@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import login_required
 from app.db import get_engine
-from app.models import Conference, User
+from app.models import Conference, Paper, Submission, User
 
 bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
 
@@ -16,14 +16,22 @@ bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
 @bp.get("")
 @login_required
 def list_conferences():
+    for_submission = request.args.get("view") == "submission"
+    claims = g.get("claims")
+    chair_id = None
+    if not for_submission and _has_chair_role(claims):
+        chair_id = claims["sub"]
+
+    query = select(Conference).order_by(Conference.deadline, Conference.title, Conference.id)
+    if chair_id is not None:
+        query = query.where(Conference.user_id == chair_id)
+
     with Session(get_engine()) as session:
-        conferences = session.scalars(
-            select(Conference).order_by(Conference.deadline, Conference.title, Conference.id)
-        )
+        conferences = session.scalars(query)
         return {
-            "conferences": [_conference_summary(conference) for conference in conferences],
-            "canCreate": _can_create_conference(),
-        }
+            "conferences": [_conference_summary(conference, chair_id) for conference in conferences],
+            "canCreate": not for_submission and _can_create_conference(),
+        }, 200, {"Cache-Control": "private, no-store"}
 
 
 @bp.post("")
@@ -44,7 +52,7 @@ def create_conference():
     review_deadline = _deadline(payload, "reviewDeadline", now, errors)
     if submission_deadline and review_deadline and review_deadline <= submission_deadline:
         errors["reviewDeadline"] = "The review deadline must be later than the submission deadline."
-    if errors:
+    if errors or submission_deadline is None or review_deadline is None:
         return {"error": "Check the highlighted fields.", "fields": errors}, 400
 
     claims = g.claims
@@ -64,14 +72,55 @@ def create_conference():
             updated_at=now,
         )
         session.add(conference)
-        result = _conference_summary(conference)
-        result["reviewDeadline"] = _utc_string(conference.review_deadline)
+        result = _conference_summary(conference, chair_id)
+        result["reviewDeadline"] = _utc_string(review_deadline)
 
     return {"conference": result}, 201
 
 
+@bp.get("/<conference_id>/submissions")
+@login_required
+def list_conference_submissions(conference_id: str):
+    claims = g.claims
+    if not _has_chair_role(claims):
+        return {"error": "Only chairs can view conference submissions."}, 403
+
+    with Session(get_engine()) as session:
+        rows = session.execute(
+            select(
+                Conference.title.label("conference_name"), Submission.id.label("submission_id"),
+                Paper.title.label("paper_title"), User.firstname, User.lastname, Submission.status,
+            )
+            .select_from(Conference)
+            .outerjoin(Submission, Submission.conference_id == Conference.id)
+            .outerjoin(Paper, Paper.id == Submission.paper_id)
+            .outerjoin(User, User.id == Submission.user_id)
+            .where(Conference.id == conference_id, Conference.user_id == claims["sub"])
+            .order_by(Submission.created_at.desc(), Submission.id)
+        ).all()
+
+    if not rows:
+        return {"error": "Conference not found."}, 404
+
+    return {
+        "conference": {"id": conference_id, "name": rows[0].conference_name},
+        "submissions": [
+            {
+                "id": row.submission_id,
+                "paperTitle": row.paper_title,
+                "authorName": f"{row.firstname} {row.lastname}".strip(),
+                "status": row.status,
+            }
+            for row in rows if row.submission_id is not None
+        ],
+    }, 200, {"Cache-Control": "private, no-store"}
+
+
 def _can_create_conference() -> bool:
-    claims = g.get("claims")
+    return _has_chair_role(g.get("claims"))
+
+
+def _has_chair_role(claims: object) -> bool:
     if not isinstance(claims, dict):
         return False
     realm_access = claims.get("realm_access")
@@ -92,10 +141,10 @@ def _ensure_chair_profile(session: Session, claims: dict, now: datetime) -> bool
 
     # Two requests from a new chair can initialize the same application profile.
     session.execute(
-        insert(User.__table__).values({
-            "ID": subject, "firstname": firstname, "lastname": lastname, "email": email,
-            "createdAt": now, "updatedAt": now,
-        }).on_conflict_do_nothing(index_elements=[User.__table__.c.ID])
+        insert(User).values(
+            id=subject, firstname=firstname, lastname=lastname, email=email,
+            created_at=now, updated_at=now,
+        ).on_conflict_do_nothing(index_elements=[User.id])
     )
     return True
 
@@ -139,13 +188,16 @@ def _deadline(payload: dict, field: str, now: datetime, errors: dict[str, str]) 
     return deadline
 
 
-def _conference_summary(conference: Conference) -> dict[str, str]:
-    return {
+def _conference_summary(conference: Conference, chair_id: str | None) -> dict[str, str | bool]:
+    summary: dict[str, str | bool] = {
         "id": conference.id,
         "name": conference.title,
         "description": conference.description,
         "submissionDeadline": _utc_string(conference.deadline),
     }
+    if chair_id is not None and conference.user_id == chair_id:
+        summary["canViewSubmissions"] = True
+    return summary
 
 
 def _utc_string(value: datetime) -> str:

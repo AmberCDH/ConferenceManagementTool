@@ -240,3 +240,4 @@ compose.override.yaml
 .env.example
 
 .idea
+backup.sql

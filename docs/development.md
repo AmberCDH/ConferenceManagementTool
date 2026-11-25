@@ -20,6 +20,14 @@ Conference creation and discovery require a Keycloak login. Both routes use `@lo
 
 The Submissions page reads the selected conference from `#submissions?conference=<id>`. The paper submission feature can use this ID when it connects its upload form.
 
+### Chair submission list
+
+The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.
+
+The catalog and submissions endpoints use the shared Keycloak login verifier. The frontend sends the bearer token through the shared API client. The backend tests exercise the routes using bearer tokens with controlled Keycloak claims.
+
+When integrating the paper submission writer, pass the selected `conferenceId` to the backend and persist it on `Submission` in the same transaction as the paper. Use the signed-in submitter's ID for `Submission.userId`. The Chair view reads `Submission.status`, so later review, decision and withdrawal workflows should update that submission's status.
+
 ## Errors
 
 Raise exceptions instead of building error tuples in controllers. `app/errors.py` defines `ApiError` with the subclasses `ValidationError` (400), `NotFound` (404), `UnprocessableEntity` (422), `ServerError` (500) and `ServiceUnavailable` (503), plus the `ErrorHandler` class that the app factory instantiates once. `ErrorHandler` owns the JSON contract:

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getReadiness } from './api';
 import ConferenceList from './features/conferences/ConferenceList';
+import ConferenceSubmissions from './features/conferences/ConferenceSubmissions';
 import HomePage from './features/home/HomePage';
 import { keycloak } from './auth';
 import WhoAmI from './features/auth/WhoAmI';
@@ -41,8 +42,11 @@ export default function App() {
   const [location, setLocation] = useState(() => window.location.hash.slice(1));
   const [connection, setConnection] = useState<ConnectionState>('checking');
   const [attempt, setAttempt] = useState(0);
-  const [page] = location.split('?', 2);
+  const [page, query] = location.split('?', 2);
   const section = sections.find(({ id }) => id === page);
+  const params = new URLSearchParams(query);
+  const selectedConference = params.get('conference');
+  const submissionsConference = page === 'conferences' ? params.get('submissions') : null;
 
   useEffect(() => {
     function onNavigate() {
@@ -102,16 +106,27 @@ export default function App() {
 
       <main className="frame">
         {section ? (
-          section.id === 'submissions' ? <SubmissionPage /> : (
+          section.id === 'submissions' ? (
+            <>
+              {selectedConference && (
+                <ConferenceList forSubmission selectedId={selectedConference} />
+              )}
+              <SubmissionPage />
+            </>
+          ) : (
             <section className="feature-page" aria-labelledby="page-title">
               <a className="back-link" href="#home">← Back to home</a>
               <h1 id="page-title">{section.name}</h1>
               <p className="intro">{section.description}</p>
-              {section.id === 'conferences' && <ConferenceList />}
-              <div className="feature-plan">
-                <h2>Planned features</h2>
-                <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
-              </div>
+              {section.id === 'conferences' && (submissionsConference
+                ? <ConferenceSubmissions key={submissionsConference} conferenceId={submissionsConference} />
+                : <ConferenceList />)}
+              {!submissionsConference && (
+                <div className="feature-plan">
+                  <h2>Planned features</h2>
+                  <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+                </div>
+              )}
             </section>
           )
         ) : (
