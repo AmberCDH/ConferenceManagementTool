@@ -4,6 +4,8 @@
 
 The browser calls relative `/api/...` URLs. Vite forwards these requests to Flask during development. Flask owns application rules and database access. A production deployment will need its own web server/API routing and HTTPS configuration; the Vite development proxy is not part of the production build.
 
+When Vite runs on the host, the proxy target defaults to `http://127.0.0.1:5000`. Compose sets `VITE_API_PROXY=http://backend:5000` for the frontend container. Override `VITE_API_PROXY` to use another backend address.
+
 Add code when a feature needs it. Start with a route and a model; extract business logic into a separate module when it becomes substantial. There is no need for a generic repository layer, a microservice per feature or placeholder modules for every future requirement.
 
 ## Conference creation and discovery
@@ -25,6 +27,22 @@ The Conferences page lists only the verified Chair's own conferences and shows *
 The endpoint requires verified `g.claims` and returns 401 while the shared login integration is unavailable. When the auth branch lands, use its login verifier for the endpoint and verify bearer tokens on the conference catalog so it can identify the Chair's conferences. Use the shared authenticated API client for these calls. The backend tests pass verified identities through Flask's request context.
 
 When integrating the paper submission writer, pass the selected `conferenceId` to the backend and persist it on `Submission` in the same transaction as the paper. Use the signed-in submitter's ID for `Submission.userId`. The Chair view reads `Submission.status`, so later review, decision and withdrawal workflows should update that submission's status.
+
+## Errors
+
+Raise exceptions instead of building error tuples in controllers. `app/errors.py` defines `ApiError` with the subclasses `ValidationError` (400), `NotFound` (404), `UnprocessableEntity` (422), `ServerError` (500) and `ServiceUnavailable` (503), plus the `ErrorHandler` class that the app factory instantiates once. `ErrorHandler` owns the JSON contract:
+
+| Exception | Response |
+| --- | --- |
+| `ApiError` subclass | its message and status |
+| `IntegrityError` | 422 `the request could not be processed` |
+| `DataError` | 400 `the request contains invalid data` |
+| `SQLAlchemyError` | 503 `database unavailable` |
+| `HTTPException` | its status with `{"error": error.name}` |
+
+Request and file validation raise `ValidationError` (`models/paper.py`, `pdf_upload.py`, `pdf_storage.py`, `pdf_metadata.py`). Because it subclasses `ApiError`, one handler rule covers it — a new error needs only a class with its `status_code`, never a new handler or a new tuple in a controller.
+
+Database exceptions are logged by the handler and answered with fixed messages. `str(database_error)` never reaches a response because SQLAlchemy text contains the statement and its parameters. A controller catches `OSError` only when it owns the failing operation, such as writing an upload, and raises `ServerError`.
 
 ## Add a model and database migration
 
@@ -52,13 +70,13 @@ For database operations use short-lived SQLAlchemy sessions, for example `with S
 
 The application schema follows the five tables in the Task 2.1 ERD. See the [database documentation](database.md) for the exact table names, relationships, and migration instructions.
 
-Keycloak owns authentication, roles, and permissions. Coordinate the application user mapping with the teammate implementing Keycloak.
+Keycloak owns authentication, roles, and permissions. Paper routes validate bearer tokens with `app/auth.py` and use `g.claims["sub"]` as the author. See [authentication](authentication.md) for the Keycloak service and login flow. User submission links the subject to `Users` through `app/repositories/user_repository.py`; other features that need a user row should call the same `UserRepository.ensure`.
 
 ## Where teammates can integrate
 
-- **Authentication:** add settings in `app/config.py`, reusable API access checks in the backend, and login handling in the frontend. Centralized API calls are the place to attach the agreed credentials. Conference membership and ownership checks must still happen on the backend. No authentication or role implementation is included here.
+- **Authentication:** `app/auth.py` validates Keycloak access tokens, and paper routes derive the author from `g.claims["sub"]`. Paper ownership checks live in `PaperController`. Reviewer roles and conference membership are still pending.
 - **AI:** introduce a backend module for the Ollama connection and call it from an authorized API route. Keep addresses and model choices configurable, apply timeouts and keep ordinary workflows usable during an AI outage. The browser should not call Ollama directly. No AI dependencies, containers or routes are included here.
-- **Papers:** use `current_app.config["UPLOAD_DIR"]`. Validate uploads and check access on downloads before adding these routes. The storage volume already exists and is not exposed by a static server.
+- **Papers:** the submission API in `app/routes/papers.py` requires a Keycloak token, enforces author-only fetch/edit, validates PDF uploads and stores them under random names. Reviewer access and authorized downloads are still required before exposing it. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 
 ## Dependency updates
@@ -82,10 +100,36 @@ uv pip compile requirements-dev.in --python-version 3.12 --universal --generate-
 
 Rebuild the backend image afterwards. Both lock files belong in Git. The backend development image includes pytest; a future deployment should install only `requirements.txt` and use a production WSGI server.
 
+## Static analysis (SAST)
+
+CI runs [Semgrep Community Edition](https://semgrep.dev/docs/) on every push and pull request. The engine is LGPL-2.1. The `p/default` and `p/secrets` registry rulesets are free for internal use but are licensed under the Semgrep Rules License, not an OSI license; if the rules must also be open source, use [Opengrep](https://opengrep.dev/) with rules the team maintains (the CLI is compatible).
+
+The scan covers Python, TypeScript/React, Dockerfiles, Compose and GitHub Actions. Error-severity findings fail the `SAST (Semgrep)` job and therefore the image build; warnings are written to the `semgrep-sarif` artifact.
+
+Run the same gate locally with Docker:
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.186.0 \
+  semgrep scan --config p/default --config p/secrets --severity ERROR
+```
+
+Drop `--severity ERROR` to see warnings too. Do not add Semgrep to `requirements*.txt`; CI installs the pinned version from `.github/semgrep-requirements.txt` so the application image stays lean.
+
+Suppress only audited false positives, with the exact rule id and a reason on the preceding line:
+
+```python
+# Interpolated names are fixed constants, never request data.
+# nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query
+op.execute(f"LOCK TABLE {table_list} IN ACCESS EXCLUSIVE MODE")
+```
+
+Prefer fixing a finding; every suppression needs a reviewable reason. The registry rulesets change over time, so a new rule can surface in a previously green PR.
+
 ## Troubleshooting
 
 - Docker connection error: start Docker Desktop.
-- Port already in use: change `FRONTEND_PORT` in `.env` and run `docker compose up -d`.
+- Port 5173 already in use: a host `npm run dev` or a previous Compose frontend owns it. Stop that process, or change `FRONTEND_PORT` in `.env` and run `docker compose up -d`.
+- `ECONNREFUSED 127.0.0.1:5000` from the host Vite: the Compose backend is not running (or `BACKEND_PORT` was changed). Check `docker compose ps backend` and that `127.0.0.1:5000` is published.
 - Start page reports a connection problem: inspect `docker compose ps` and `docker compose logs backend db`, then click **Check again**.
 - Dependency changes do not appear: rebuild the affected service with `docker compose up --build -d`.
 - For database access without publishing a database port: `docker compose exec db psql -U cmt -d cmt` (adjust names if you changed `.env`).

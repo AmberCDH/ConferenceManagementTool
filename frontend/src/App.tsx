@@ -3,6 +3,9 @@ import { getReadiness } from './api';
 import ConferenceList from './features/conferences/ConferenceList';
 import ConferenceSubmissions from './features/conferences/ConferenceSubmissions';
 import HomePage from './features/home/HomePage';
+import { keycloak } from './auth';
+import WhoAmI from './features/auth/WhoAmI';
+import SubmissionPage from './features/submissions/SubmissionPage';
 
 const sections = [
   {
@@ -83,6 +86,21 @@ export default function App() {
               <a key={id} href={`#${id}`} aria-current={section?.id === id ? 'page' : undefined}>{name}</a>
             ))}
           </nav>
+          <div className="auth-actions">
+            {keycloak.authenticated ? (
+              <>
+                <span>{keycloak.tokenParsed?.preferred_username}</span>
+                <button onClick={() => keycloak.logout({ redirectUri: window.location.origin })}>
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => keycloak.login()}>Log in</button>
+                <button onClick={() => keycloak.register()}>Register</button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -118,6 +136,7 @@ export default function App() {
             setAttempt((value) => value + 1);
           }}>Check again</button>
         )}
+        <WhoAmI />
       </footer>
     </div>
   );

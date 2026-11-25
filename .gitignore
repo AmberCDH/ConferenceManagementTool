@@ -226,3 +226,17 @@ node_modules/
 .env.*
 !.env.example
 .DS_Store
+# A compiled .js config would shadow vite.config.ts and break the ESM build.
+frontend/vite.config.js
+
+# Local API client
+bruno/
+*.bru
+
+# SAST output
+semgrep.sarif
+.vscode/settings.json
+compose.override.yaml
+.env.example
+
+.idea
