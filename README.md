@@ -108,7 +108,7 @@ PostgreSQL initializes its credentials when its data volume is first created. Ed
 
 ## Team integration
 
-Keycloak runs as a Compose service and owns login; see [authentication](docs/authentication.md). An Ollama container is intentionally absent and not required to start this project; optional AI metadata extraction via an external or host Ollama server can be enabled in `.env` — see the [Ollama guide in `docs/papers.md`](docs/papers.md#ollama-ai-metadata-extraction) and [development notes](docs/development.md). Paper endpoints return 401 without a Keycloak token; see the [paper API](docs/papers.md#authorization).
+Keycloak runs as a Compose service and owns login; see [authentication](docs/authentication.md). Ollama also runs as a Compose service (`ollama`) and automatically pulls `qwen3:0.6b` into a persistent Docker volume on startup — see the [Ollama guide in `docs/papers.md`](docs/papers.md#ollama-ai-metadata-extraction) and [development notes](docs/development.md). Paper endpoints return 401 without a Keycloak token; see the [paper API](docs/papers.md#authorization).
 
 Before adding confidential data, the team needs reviewer roles, assignment checks and authorized downloads. Paper upload, submission, fetch and edit now require authentication and author-only ownership; see the [paper API](docs/papers.md#authorization).
 

@@ -1,13 +1,27 @@
 """AI-driven paper metadata extraction backed by an Ollama adapter."""
 
+import re
 import unicodedata
 
 from app.models.paper import DIRECTION_CONTROLS, MAX_AUTHORS, MAX_TITLE, PaperMetadata
 from app.services.content_screening import is_safe_ai_field, screen_pdf_text
 from app.services.ollama_adapter import OllamaAdapter
 
-_MAX_PROMPT_TEXT = 24_000
+_MAX_PROMPT_TEXT = 8_000
+_HEAD_PROMPT_TEXT = 5_000
+_TAIL_PROMPT_TEXT = 3_000
 _MAX_SECTION = 8_000
+
+_REFERENCES_HEADING_RE = re.compile(
+    r"^[ \t]*(?:(?:\d+\.?|[IVXLCDM]+\.?)[ \t]+)?(?:references|bibliography|works[ \t]+cited)[ \t]*[:\u2014\u2013-]?[ \t]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+_CONCLUSION_HEADING_RE = re.compile(
+    r"^[ \t]*(?:(?:\d+(?:\.\d+)*\.?|[IVXLCDM]+\.?)[ \t]+)?"
+    r"(?:conclusions?(?:[ \t]+and[ \t]+future[ \t]+work)?|concluding[ \t]+remarks|discussion[ \t]+and[ \t]+conclusions?)"
+    r"[ \t]*[:\u2014\u2013-]?[ \t]*",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 _SYSTEM_PROMPT = (
     "You extract academic paper metadata from raw PDF text to populate submission form fields. "
@@ -17,7 +31,7 @@ _SYSTEM_PROMPT = (
     "or meta-commentary (never start with phrases like 'To summarize', 'In summary', "
     "'In conclusion', 'This paper', or section labels like 'Abstract:'). "
     "Respond only with a JSON object matching the requested schema. "
-    "Use null for any field that cannot be determined from the text. /no_think"
+    "Use null for any field that cannot be determined from the text."
 )
 
 _METADATA_SCHEMA: dict[str, object] = {
@@ -40,8 +54,8 @@ class AIExtractionService:
         self.adapter = adapter
 
     def extract_metadata(self, text: str) -> PaperMetadata:
-        bounded = (text or "").strip()[:_MAX_PROMPT_TEXT]
-        if not bounded:
+        stripped = (text or "").strip()
+        if not stripped:
             return PaperMetadata(
                 title=None,
                 authors=None,
@@ -50,7 +64,8 @@ class AIExtractionService:
                 conclusion=None,
             )
 
-        screen_pdf_text(bounded)
+        screen_pdf_text(stripped[:24_000])
+        bounded = _select_prompt_text(stripped)
         sanitized_text = bounded.replace("</paper_text>", "")
         prompt = (
             "Extract the following fields from the academic paper text enclosed in <paper_text> tags. "
@@ -64,7 +79,7 @@ class AIExtractionService:
             "'This paper', or similar framing)\n"
             "- conclusion: the verbatim conclusion text (without the 'Conclusion' heading or "
             "'In conclusion' prefix)\n\n"
-            f"<paper_text>\n{sanitized_text}\n</paper_text>"
+            f"<paper_text>\n{sanitized_text}\n</paper_text> /no_think"
         )
         data = self.adapter.generate_json(
             prompt,
@@ -81,6 +96,26 @@ class AIExtractionService:
 
     def extractMetadata(self, text: str) -> PaperMetadata:  # noqa: N802 - class diagram name
         return self.extract_metadata(text)
+
+
+def _select_prompt_text(text: str) -> str:
+    """Select up to _MAX_PROMPT_TEXT chars, stripping trailing references and keeping conclusion."""
+    ref_matches = list(_REFERENCES_HEADING_RE.finditer(text))
+    if ref_matches and ref_matches[-1].start() > len(text) // 4:
+        text = text[:ref_matches[-1].start()].rstrip()
+
+    if len(text) <= _MAX_PROMPT_TEXT:
+        return text
+
+    head = text[:_HEAD_PROMPT_TEXT]
+    remainder = text[_HEAD_PROMPT_TEXT:]
+    conclusion_matches = list(_CONCLUSION_HEADING_RE.finditer(remainder))
+    if conclusion_matches:
+        tail_start = conclusion_matches[-1].start()
+        tail = remainder[tail_start:tail_start + _TAIL_PROMPT_TEXT]
+    else:
+        tail = remainder[-_TAIL_PROMPT_TEXT:]
+    return f"{head}\n\n[...]\n\n{tail}"
 
 
 def _clean_field(value: object, max_length: int) -> str | None:
@@ -101,3 +136,4 @@ def _clean_field(value: object, max_length: int) -> str | None:
     if not is_safe_ai_field(bounded):
         return None
     return bounded
+

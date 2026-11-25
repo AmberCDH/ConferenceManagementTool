@@ -118,42 +118,24 @@ Metadata extraction (`POST /api/papers/extract-metadata`) always runs the sandbo
 
 ### Configuration
 
-Configure Ollama in `.env` (copied from `.env.example`):
+Ollama runs as a Docker Compose service (`ollama`) and automatically pulls the configured model into the `ollama_data` volume on first start. Its settings in `.env` (copied from `.env.example`) work out of the box without manual changes:
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `OLLAMA_BASE_URL` | *(empty)* | Base URL of the Ollama server. Leave blank to disable AI extraction and use PDF heuristics only. |
-| `OLLAMA_MODEL` | *(empty)* | Ollama model tag to use (for example `llama3.2:1b` or `qwen2.5:3b`). Both `OLLAMA_BASE_URL` and `OLLAMA_MODEL` must be set to enable AI extraction. |
+| `OLLAMA_BASE_URL` | `http://ollama:11434` | Base URL of the Ollama server (`http://ollama:11434` for the Compose service, or `http://host.docker.internal:11434` for a host Ollama instance). Leave blank to disable AI extraction and use PDF heuristics only. |
+| `OLLAMA_MODEL` | `qwen3:0.6b` | Ollama model tag automatically pulled by the `ollama` container and used by the backend. Both `OLLAMA_BASE_URL` and `OLLAMA_MODEL` must be set to enable AI extraction. |
 | `OLLAMA_TIMEOUT` | `60` | Maximum time in seconds to wait for Ollama's `/api/generate` response before failing with `503`. |
 
-### Running Ollama locally with Docker Compose
-
-1. Install and start [Ollama](https://ollama.com/) on your host machine, then pull a model:
+To watch the initial model download on first start:
 
 ```sh
-ollama pull llama3.2:1b
-```
-
-2. Because the Flask backend runs inside a Docker container, `localhost` inside the container refers to the container itself. Use `host.docker.internal` in `.env` so the backend container can reach Ollama on your host:
-
-```dotenv
-OLLAMA_BASE_URL=http://host.docker.internal:11434
-OLLAMA_MODEL=llama3.2:1b
-OLLAMA_TIMEOUT=60
-```
-
-*(If you run Flask directly on the host outside Docker, use `http://localhost:11434` instead.)*
-
-3. Recreate the backend container so it picks up the updated `.env` values:
-
-```sh
-docker compose up -d backend
+docker compose logs -f ollama
 ```
 
 ### Fallback and timeout behavior
 
 - **Unconfigured (`OLLAMA_BASE_URL` or `OLLAMA_MODEL` empty):** Uses deterministic PDF metadata and heading heuristics only.
 - **Partial AI output or unsafe field:** Each field returned by Ollama is cleaned and screened for scripts, URLs, and SQL/prompt injection. If the LLM omits a field (`null`) or a field fails screening, that field falls back to the heuristic value extracted from the PDF.
-- **Ollama unreachable or invalid JSON:** Logs a warning and falls back cleanly to the PDF heuristic metadata (`200 OK`) so paper submission remains usable during an AI outage.
+- **Ollama unreachable or model still downloading:** Logs a warning and falls back cleanly to the PDF heuristic metadata (`200 OK`) so paper submission remains usable while the model downloads or during an AI outage.
 - **Timeout (`OLLAMA_TIMEOUT` exceeded):** Returns `503 Service Unavailable` with `{"error": "AI metadata extraction timed out"}`.
 
