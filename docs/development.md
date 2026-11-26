@@ -75,7 +75,7 @@ Keycloak owns authentication, roles, and permissions. Paper routes validate bear
 ## Where teammates can integrate
 
 - **Authentication:** `app/auth.py` validates Keycloak access tokens, and paper routes derive the author from `g.claims["sub"]`. Paper ownership checks live in `PaperController`. Reviewer roles and conference membership are still pending.
-- **AI:** introduce a backend module for the Ollama connection and call it from an authorized API route. Keep addresses and model choices configurable, apply timeouts and keep ordinary workflows usable during an AI outage. The browser should not call Ollama directly. No AI dependencies, containers or routes are included here.
+- **AI:** `app/services/ai_extraction_service.py` and `app/services/ollama_adapter.py` connect `POST /api/papers/extract-metadata` to Ollama when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are set in `.env` (with a `60` second default `OLLAMA_TIMEOUT` and automatic fallback to PDF heuristics on connection errors). See [paper submission API](papers.md#ollama-ai-metadata-extraction) for setup details. The browser never calls Ollama directly.
 - **Papers:** the submission API in `app/routes/papers.py` requires a Keycloak token, enforces author-only fetch/edit, validates PDF uploads and stores them under random names. Reviewer access and authorized downloads are still required before exposing it. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 

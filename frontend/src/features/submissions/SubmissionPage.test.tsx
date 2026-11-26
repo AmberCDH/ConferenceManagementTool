@@ -156,4 +156,35 @@ describe('SubmissionPage security', () => {
     expect(alert.textContent).toContain(hostileError);
     expectNoInjectedMarkup(container);
   });
+
+  it('allows manual entry on the review form when AI metadata extraction times out with 503', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/papers/pdf') return jsonResponse({ pdf: PDF_REFERENCE }, 201);
+      if (url === '/api/papers/extract-metadata') {
+        return jsonResponse({ error: 'AI metadata extraction timed out' }, 503);
+      }
+      if (url === '/api/papers') {
+        return jsonResponse({ id: 'p-2', title: 'Manual title', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }, 201);
+      }
+      throw new Error(`unexpected request: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<SubmissionPage />);
+    startSubmission(container);
+    await screen.findByRole('heading', { name: /review extracted information/i });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('AI metadata extraction timed out');
+    expect(alert.textContent).toContain('fill in the paper details manually');
+
+    fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Manual title' } });
+    fireEvent.change(screen.getByLabelText(/^author/i), { target: { value: 'Jane Doe' } });
+    fireEvent.change(screen.getByLabelText(/^abstract/i), { target: { value: 'Manual abstract' } });
+    fireEvent.click(screen.getByRole('button', { name: /submit paper/i }));
+
+    await screen.findByRole('heading', { name: /paper submitted successfully/i });
+  });
 });
+

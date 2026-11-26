@@ -4,6 +4,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from app.errors import ValidationError
+from app.services.content_screening import screen_input_field
 
 MAX_USER_ID = 255
 MAX_PDF_REFERENCE = 255
@@ -146,6 +147,8 @@ def _optional(
     _reject_unsupported_characters(value, key, multiline=multiline)
     if len(value) > max_length:
         raise ValidationError(f"{key} must be at most {max_length} characters")
+    if key in UPDATE_FIELDS:
+        screen_input_field(value, key)
     return value
 
 

@@ -23,6 +23,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-cmt}
       DB_HOST: db
       UPLOAD_DIR: /data/papers
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:0.6b}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-60}
     volumes:
       - ./backend:/app
       - papers:/data/papers
@@ -34,6 +37,33 @@ services:
       interval: 15s
       timeout: 6s
       retries: 3
+      start_period: 10s
+
+  ollama:
+    image: ollama/ollama:0.7.0
+    restart: unless-stopped
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:0.6b}
+      OLLAMA_NUM_PARALLEL: "1"
+    volumes:
+      - ollama_data:/root/.ollama
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama serve &
+        SERVER_PID=$$!
+        until ollama list >/dev/null 2>&1; do
+          sleep 1
+        done
+        if [ -n "$$OLLAMA_MODEL" ]; then
+          ollama pull "$$OLLAMA_MODEL"
+        fi
+        wait "$$SERVER_PID"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
       start_period: 10s
 
   db:
@@ -93,3 +123,4 @@ volumes:
   postgres_data:
   papers:
   pgadmin_data:
+  ollama_data:

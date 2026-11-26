@@ -240,4 +240,8 @@ compose.override.yaml
 .env.example
 
 .idea
+
+# AI agent system skills
+skills/
+
 backup.sql
