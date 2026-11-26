@@ -7,9 +7,9 @@ from app.models.paper import DIRECTION_CONTROLS, MAX_AUTHORS, MAX_TITLE, PaperMe
 from app.services.content_screening import is_safe_ai_field, screen_pdf_text
 from app.services.ollama_adapter import OllamaAdapter
 
-_MAX_PROMPT_TEXT = 5_000
-_HEAD_PROMPT_TEXT = 3_200
-_TAIL_PROMPT_TEXT = 1_800
+_MAX_PROMPT_TEXT = 4_000
+_HEAD_PROMPT_TEXT = 2_500
+_TAIL_PROMPT_TEXT = 1_500
 _MAX_SECTION = 8_000
 
 _REFERENCES_HEADING_RE = re.compile(
@@ -69,16 +69,14 @@ class AIExtractionService:
         sanitized_text = bounded.replace("</paper_text>", "")
         prompt = (
             "Extract the following fields from the academic paper text enclosed in <paper_text> tags. "
-            "Write each value so it can be pasted directly into its submission form field, "
-            "without any conversational intro, transition phrase, or section heading:\n"
+            "Write the full text for each field so it can be pasted directly into its submission form field "
+            "(never output section titles, numbered headings like '1.0.1 Project Definition', or ellipsis '...' placeholders):\n"
             "- title: the exact paper title\n"
             "- authors: comma-separated author names only\n"
-            "- abstract: the verbatim abstract text (without the 'Abstract' heading)\n"
-            "- summary: the paper's summary section, or a direct 2-3 sentence academic summary "
-            "written in the paper's own voice (do NOT start with 'To summarize', 'In summary', "
-            "'This paper', or similar framing)\n"
-            "- conclusion: the verbatim conclusion text (without the 'Conclusion' heading or "
-            "'In conclusion' prefix)\n\n"
+            "- abstract: the abstract text (without the 'Abstract' heading), or the opening problem/project definition in 2-3 sentences\n"
+            "- summary: a complete 2-3 sentence academic summary written in the paper's own voice "
+            "(write full sentences, never headings or '...', and do NOT start with 'To summarize', 'In summary', or 'This paper')\n"
+            "- conclusion: the conclusion text (without the 'Conclusion' heading), or the closing findings/hypothesis in 2-3 sentences\n\n"
             f"<paper_text>\n{sanitized_text}\n</paper_text> /no_think"
         )
         data = self.adapter.generate_json(
@@ -120,7 +118,7 @@ def _select_prompt_text(text: str) -> str:
         tail = remainder[tail_start:tail_start + _TAIL_PROMPT_TEXT]
     else:
         tail = remainder[-_TAIL_PROMPT_TEXT:]
-    return f"{head}\n\n[...]\n\n{tail}"
+    return f"{head}\n\n{tail}"
 
 
 def _clean_field(value: object, max_length: int) -> str | None:
