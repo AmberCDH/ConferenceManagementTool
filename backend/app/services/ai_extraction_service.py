@@ -7,9 +7,9 @@ from app.models.paper import DIRECTION_CONTROLS, MAX_AUTHORS, MAX_TITLE, PaperMe
 from app.services.content_screening import is_safe_ai_field, screen_pdf_text
 from app.services.ollama_adapter import OllamaAdapter
 
-_MAX_PROMPT_TEXT = 4_000
-_HEAD_PROMPT_TEXT = 2_500
-_TAIL_PROMPT_TEXT = 1_500
+_MAX_PROMPT_TEXT = 3_200
+_HEAD_PROMPT_TEXT = 2_000
+_TAIL_PROMPT_TEXT = 1_200
 _MAX_SECTION = 8_000
 
 _REFERENCES_HEADING_RE = re.compile(
@@ -69,14 +69,14 @@ class AIExtractionService:
         sanitized_text = bounded.replace("</paper_text>", "")
         prompt = (
             "Extract the following fields from the academic paper text enclosed in <paper_text> tags. "
-            "Write the full text for each field so it can be pasted directly into its submission form field "
-            "(never output section titles, numbered headings like '1.0.1 Project Definition', or ellipsis '...' placeholders):\n"
+            "Keep each value concise (at most 2 sentences per field) so it can be pasted directly into its submission form field, "
+            "without any conversational intro, transition phrase, section heading, or ellipsis '...' placeholder:\n"
             "- title: the exact paper title\n"
             "- authors: comma-separated author names only\n"
-            "- abstract: the abstract text (without the 'Abstract' heading), or the opening problem/project definition in 2-3 sentences\n"
-            "- summary: a complete 2-3 sentence academic summary written in the paper's own voice "
+            "- abstract: the abstract text if an Abstract section exists, or a 2-sentence problem statement\n"
+            "- summary: a 2-sentence academic summary written in the paper's own voice "
             "(write full sentences, never headings or '...', and do NOT start with 'To summarize', 'In summary', or 'This paper')\n"
-            "- conclusion: the conclusion text (without the 'Conclusion' heading), or the closing findings/hypothesis in 2-3 sentences\n\n"
+            "- conclusion: the conclusion text if a Conclusion section exists, or a 2-sentence closing finding\n\n"
             f"<paper_text>\n{sanitized_text}\n</paper_text> /no_think"
         )
         data = self.adapter.generate_json(

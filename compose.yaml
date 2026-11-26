@@ -45,6 +45,7 @@ services:
     environment:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:0.6b}
       OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "-1"
     volumes:
       - ollama_data:/root/.ollama
     entrypoint: ["/bin/sh", "-c"]
@@ -57,6 +58,7 @@ services:
         done
         if [ -n "$$OLLAMA_MODEL" ]; then
           ollama pull "$$OLLAMA_MODEL"
+          ollama run "$$OLLAMA_MODEL" "" >/dev/null 2>&1 || true
         fi
         wait "$$SERVER_PID"
     healthcheck:
