@@ -8,27 +8,27 @@ This document explains how authentication, role-based access control (RBAC), and
 
 Access control is split into two distinct layers to maintain separation of concerns and avoid stale-token issues:
 
-1. **Authentication (`app/auth/authentication.py`):**
+1. **Authentication (`app/auth/auth.py`):**
    * Handled by **Keycloak** (OIDC / JWT).
    * `@login_required` verifies the `Authorization: Bearer <token>` header against Keycloak's JWKS endpoint and stores the decoded token claims on Flask's `g.claims`.
    * The user's unique identifier is `g.claims["sub"]`, which maps directly to `Users.ID` in PostgreSQL.
-2. **Authorization (`app/auth/rbac.py`):**
-   * Handled entirely in the **Flask backend + PostgreSQL**.
+2. **Authorization (`app/auth/rbac.py` — `RoleService`):**
+   * Handled entirely in the **Flask backend + PostgreSQL** via the `RoleService` class (and its default `role_service` instance).
    * Enforces both **role membership** (via `Roles` and `UsersRoles`) and **resource-level ownership** (matching `userId` on `Conference`, `Submission`, and `Feedback`).
    * Keeping dynamic roles in PostgreSQL ensures role grants take effect immediately inside the same database transaction—no Keycloak Admin API calls or forced JWT refreshes are required.
 
 ```text
 backend/app/auth/
-  __init__.py        # Re-exports decorators for routes
+  __init__.py        # Re-exports RoleService, role_service, and route decorators
   auth.py            # Keycloak JWT verification (@login_required)
-  rbac.py            # Pure policy functions, assign_role(), and Flask decorators
+  rbac.py            # RoleService class (policies, assign_role, decorators) + aliases
 ```
 
 ---
 
 ## Roles & Access Rules
 
-Three core roles are seeded automatically by migration `0003_rbac_schema.py` into the `Roles` table: `chair`, `author`, and `reviewer`. A single user can hold multiple roles simultaneously in `UsersRoles`.
+Three core roles are seeded automatically by migration `0009_rbac_schema.py` into the `Roles` table: `chair`, `author`, and `reviewer`. A single user can hold multiple roles simultaneously in `UsersRoles`.
 
 | Rule | Role Required | Access Condition |
 | :--- | :--- | :--- |
@@ -37,9 +37,9 @@ Three core roles are seeded automatically by migration `0003_rbac_schema.py` int
 | **3. Reviewer Form & Feedback** | `reviewer` | `Feedback.userId == current_user_id` **AND** `Feedback.paperId == paper_id` **AND** `Submission.paperId == paper_id` **AND** `Submission.conferenceId == conference_id` |
 | **4. List Conferences** | *(Any authenticated user)* | Valid Keycloak JWT (`@login_required` only) |
 
-### Key Schema Details (`0003_rbac_schema.py`)
-* `Roles` & `UsersRoles`: Stores role definitions and many-to-many user assignments with a unique constraint on `(userId, roleId)`.
-* `Submission.conferenceId`: Links each submission to its conference (one conference $\rightarrow$ many submissions).
+### Key Schema Details (`0009_rbac_schema.py`)
+* `Roles` & `UsersRoles`: Stores role definitions and many-to-many user assignments with a unique constraint on `(userId, roleId)` and an index on `userId`.
+* `Submission.conferenceId`: Links each submission to its conference (added in `0006_submission_conference.py`).
 * `Feedback.score` & `Feedback.commentary`: Nullable so a chair can create a blank `Feedback` row when assigning a reviewer to a paper, enabling Rule 3 before feedback is submitted.
 
 ---
@@ -147,19 +147,19 @@ def download_paper(conference_id, paper_id):
 
 ## Assigning Roles Automatically
 
-Use `assign_role(session, user_id, role_id)` from `app/auth/rbac.py` to grant roles atomically when a user performs a triggering action.
+Use `role_service.assign_role(session, user_id, role_id)` (or inject a `RoleService` instance) from `app/auth/rbac.py` to grant roles atomically when a user performs a triggering action.
 
 * **Idempotent:** Safe to call multiple times (e.g., if a user creates a second conference); it checks for an existing `(userId, roleId)` record before inserting.
 * **Transactional:** Does **not** call `session.commit()`. Always commit both the created resource and the role assignment together.
 * **Prerequisite:** The target `user_id` must already exist in the `Users` table before calling `assign_role()` to satisfy the foreign key constraint.
 
-### Where to Call `assign_role()`
+### Where `assign_role()` Is Called
 
-| Action | Role Constant | Resource Created in Same Transaction |
-| :--- | :--- | :--- |
-| Create a conference | `ROLE_CHAIR` | `Conference(user_id=user_id, ...)` |
-| Submit a paper | `ROLE_AUTHOR` | `Paper(...)` and `Submission(user_id=user_id, ...)` |
-| Assign a reviewer | `ROLE_REVIEWER` | Draft `Feedback(user_id=reviewer_id, paper_id=paper_id, score=None, commentary=None)` |
+| Action | Role Constant | Resource Created in Same Transaction | Status |
+| :--- | :--- | :--- | :--- |
+| Create a conference (`routes/conferences.py`) | `ROLE_CHAIR` | `Conference(user_id=user_id, ...)` | Wired |
+| Submit a paper (`repositories/paper_repository.py`) | `ROLE_AUTHOR` | `Paper(...)` and `Submission(user_id=user_id, ...)` | Wired |
+| Assign a reviewer | `ROLE_REVIEWER` | Draft `Feedback(user_id=reviewer_id, paper_id=paper_id, score=None, commentary=None)` | Ready for reviewer-assignment feature |
 
 ### Example
 
@@ -169,8 +169,8 @@ import uuid
 from flask import g, request
 from sqlalchemy.orm import Session
 
-from app.auth import login_required
-from app.auth.rbac import ROLE_CHAIR, assign_role
+from app.auth import login_required, role_service
+from app.auth.rbac import ROLE_CHAIR
 from app.db import get_engine
 from app.models.schema import Conference
 
@@ -193,7 +193,7 @@ def create_conference():
             updated_at=now,
         )
         session.add(conference)
-        assign_role(session, user_id, ROLE_CHAIR)
+        role_service.assign_role(session, user_id, ROLE_CHAIR)
         session.commit()
 
     return {"id": conference.id}, 201

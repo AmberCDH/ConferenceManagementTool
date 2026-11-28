@@ -8,13 +8,16 @@ from sqlalchemy import func, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
-from app.auth.rbac import ROLE_AUTHOR, assign_role
+from app.auth.rbac import ROLE_AUTHOR, RoleService, role_service
 from app.db import get_engine
 from app.errors import Conflict, NotFound
 from app.models.schema import Conference, Paper, Submission
 
 
 class PaperRepository:
+    def __init__(self, roles: RoleService | None = None):
+        self.roles = roles or role_service
+
     def save(self, paper: Paper, *, conference_id: str | None = None) -> Paper:
         with Session(get_engine(), expire_on_commit=False) as session, session.begin():
             if conference_id is not None:
@@ -23,7 +26,7 @@ class PaperRepository:
 
             session.add(paper)
             session.flush()
-            assign_role(session, paper.user_id, ROLE_AUTHOR)
+            self.roles.assign_role(session, paper.user_id, ROLE_AUTHOR)
 
             if conference_id is not None:
                 session.add(Submission(

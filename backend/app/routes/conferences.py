@@ -7,8 +7,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.auth import login_required
-from app.auth.rbac import ROLE_CHAIR, assign_role
+from app.auth import login_required, role_service
+from app.auth.rbac import ROLE_CHAIR
 from app.db import get_engine
 from app.errors import (
     Conflict, Forbidden, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
@@ -81,7 +81,7 @@ def create_conference():
             updated_at=now,
         )
         session.add(conference)
-        assign_role(session, chair_id, ROLE_CHAIR)
+        role_service.assign_role(session, chair_id, ROLE_CHAIR)
         result = _conference_summary(conference, chair_id)
 
     return {"conference": result}, 201
