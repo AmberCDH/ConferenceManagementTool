@@ -47,6 +47,7 @@ class OllamaAdapter:
             "prompt": prompt,
             "stream": False,
             "think": False,
+            "keep_alive": -1,
             "format": schema if schema is not None else "json",
             "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 1024},
         }
