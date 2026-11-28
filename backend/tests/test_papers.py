@@ -728,6 +728,21 @@ def test_upload_pdf_with_single_paper_author(client):
     assert submitted.json["authors"] == "Alice Wonderland"
 
 
+def test_submitting_paper_assigns_author_role_in_db(app, client):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    from app.models import UserRole
+
+    pdf, _ = _upload(client)
+    assert client.post("/api/papers", json=_create_payload(pdf)).status_code == 201
+
+    with Session(app.extensions["db_engine"]) as session:
+        roles = session.scalars(
+            select(UserRole.role_id).where(UserRole.user_id == "user-1")
+        ).all()
+    assert roles == ["author"]
+
+
 def test_upload_pdf_with_multiple_paper_authors(client):
     """Upload pdf format paper with multiple paper authors."""
     authors = "Alice Smith, Bob Jones, Carol Danvers, David Kim"

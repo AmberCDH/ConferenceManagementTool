@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import auth, create_app
 from app.db import Base
-from app.models import Conference, User
+from app.models import Conference, Role, User, UserRole
 
 ENDPOINT = "/api/conferences"
 ISSUER = "http://localhost:8080/realms/cmt"
@@ -56,6 +56,12 @@ def app(monkeypatch):
     })
     engine = application.extensions["db_engine"]
     Base.metadata.create_all(engine)
+    with Session(engine) as session, session.begin():
+        session.add_all([
+            Role(id="chair", role="chair"),
+            Role(id="author", role="author"),
+            Role(id="reviewer", role="reviewer"),
+        ])
     yield application
     engine.dispose()
 
@@ -191,3 +197,14 @@ def test_incomplete_chair_profile_does_not_create_conference(app, details):
 
     assert chair.post(ENDPOINT, json=details).status_code == 422
     assert chair.get(ENDPOINT).json["conferences"] == []
+
+
+def test_creating_conference_assigns_chair_role_in_db(app, chair_client, details):
+    assert chair_client.post(ENDPOINT, json=details).status_code == 201
+    assert chair_client.post(ENDPOINT, json={**details, "name": "Second Conference"}).status_code == 201
+
+    with Session(app.extensions["db_engine"]) as session:
+        roles = session.scalars(
+            select(UserRole.role_id).where(UserRole.user_id == CHAIR["sub"])
+        ).all()
+    assert roles == ["chair"]

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import auth, create_app
 from app.db import Base
-from app.models import User
+from app.models import Role, User
 
 ISSUER = "http://localhost:8080/realms/cmt"
 JWKS_URL = "http://keycloak:8080/realms/cmt/protocol/openid-connect/certs"
@@ -55,6 +55,9 @@ def app(tmp_path):
     now = datetime(2026, 1, 1)
     with Session(engine) as session, session.begin():
         session.add_all([
+            Role(id="chair", role="chair"),
+            Role(id="author", role="author"),
+            Role(id="reviewer", role="reviewer"),
             User(
                 id="user-1", firstname="Test", lastname="User",
                 email="test@example.test", created_at=now, updated_at=now,

@@ -8,6 +8,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
+from app.auth.rbac import ROLE_AUTHOR, assign_role
 from app.db import get_engine
 from app.errors import Conflict, NotFound
 from app.models.schema import Conference, Paper, Submission
@@ -22,6 +23,7 @@ class PaperRepository:
 
             session.add(paper)
             session.flush()
+            assign_role(session, paper.user_id, ROLE_AUTHOR)
 
             if conference_id is not None:
                 session.add(Submission(
