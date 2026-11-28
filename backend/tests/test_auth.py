@@ -213,7 +213,7 @@ def test_token_with_unknown_key_id_is_rejected(client, make_token):
 def test_token_without_signature_is_rejected(client):
     now = int(time.time())
     claims = {"iss": ISSUER, "sub": "user-123", "azp": CLIENT_ID, "exp": now + 300}
-    unsigned = jwt.encode(claims, key=None, algorithm="none", headers={"kid": KID})
+    unsigned = jwt.encode(claims, key="", algorithm="none", headers={"kid": KID})
 
     assert_unauthorized(client.get("/protected", headers=_bearer(unsigned)))
 
@@ -221,7 +221,7 @@ def test_token_without_signature_is_rejected(client):
 def test_token_using_symmetric_algorithm_is_rejected(client):
     now = int(time.time())
     claims = {"iss": ISSUER, "sub": "user-123", "azp": CLIENT_ID, "exp": now + 300}
-    forged = jwt.encode(claims, "secret", algorithm="HS256", headers={"kid": KID})
+    forged = jwt.encode(claims, "x" * 32, algorithm="HS256", headers={"kid": KID})
 
     assert_unauthorized(client.get("/protected", headers=_bearer(forged)))
 

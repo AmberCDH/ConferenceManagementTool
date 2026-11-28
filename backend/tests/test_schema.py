@@ -6,11 +6,13 @@ import os
 from alembic import command
 from alembic.config import Config
 import pytest
-from sqlalchemy import create_engine, inspect, select, text
+from sqlalchemy import create_engine, insert, inspect, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
-from app.models import Conference, Feedback, Paper, Submission, User
+from app.models import (
+    Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Feedback, Paper, Submission, User,
+)
 
 
 @pytest.fixture(scope="module")
@@ -71,8 +73,26 @@ def schema_engine():
                 "0005"
             )
             connection.execute(text('DELETE FROM "Conference" WHERE "ID" = :id'), {"id": "ambiguous"})
+        command.upgrade(config, "0007_conference_deadline_audit")
+        with engine.begin() as connection:
+            connection.execute(ConferenceDeadlineAudit.__table__.insert(), {
+                "ID": "legacy-audit", "conference_id": "legacy", "actor_id": "legacy-chair",
+                "action": "deadlines_updated", "created_at": datetime(2026, 11, 20, 12),
+            })
+        command.upgrade(config, "0006_private_decisions")
+        with engine.begin() as connection:
+            connection.execute(text(
+                'INSERT INTO decision_audit ("ID", actor_id, submission_id, action, created_at) '
+                "VALUES ('old-audit', 'legacy-chair', 'legacy-submission', 'accepted', now())"
+            ))
         command.upgrade(config, "head")
         with engine.begin() as connection:
+            assert connection.execute(text(
+                'SELECT "ID", metadata_version FROM "Papers" ORDER BY "ID"'
+            )).all() == [("legacy-paper", "legacy-paper"), ("unlinked-paper", "unlinked-paper")]
+            assert connection.execute(text(
+                "SELECT actor_id, action, paper_revision_id FROM decision_audit"
+            )).one() == ("legacy-chair", "accepted", None)
             assert connection.execute(text(
                 'SELECT deadline, "reviewDeadline" FROM "Conference" WHERE "ID" = :id'
             ), {"id": "legacy"}).one() == (datetime(2026, 12, 1, 12), None)
@@ -82,6 +102,13 @@ def schema_engine():
                 ("legacy-submission", "legacy", "accepted"),
                 ("unlinked-submission", None, "pending"),
             ]
+            assert connection.scalar(text("SELECT COUNT(*) FROM conference_deadline_audit")) == 1
+            connection.execute(text('DELETE FROM decision_audit'))
+        with pytest.raises(DBAPIError, match="conference deadline audit records exist"):
+            command.downgrade(config, "0006_submission_conference")
+        with engine.begin() as connection:
+            assert connection.scalar(text("SELECT COUNT(*) FROM conference_deadline_audit")) == 1
+            connection.execute(text("DELETE FROM conference_deadline_audit WHERE \"ID\" = 'legacy-audit'"))
             connection.execute(text('DELETE FROM "Submission"'))
             connection.execute(text('DELETE FROM "Conference" WHERE "ID" = :id'), {"id": "legacy"})
             connection.execute(text('DELETE FROM "Papers"'))
@@ -96,11 +123,14 @@ def schema_engine():
 
 def test_erd_table_and_column_names(schema_engine):
     expected = {
+        "conference_deadline_audit": ["ID", "conference_id", "actor_id", "action", "created_at"],
+        "decision_audit": ["ID", "actor_id", "submission_id", "action", "created_at", "paper_revision_id"],
+        "decision_paper_revision": ["ID", "paper_version", "pdf", "title", "authors", "abstract", "summary", "conclusion"],
         "Users": ["ID", "firstname", "lastname", "email", "createdAt", "updatedAt"],
         "Conference": ["ID", "userId", "deadline", "website", "title", "description",
                        "createdAt", "updatedAt", "reviewDeadline"],
-        "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt", "conferenceId", "status"],
-        "Papers": ["ID", "userId", "pdf", "title", "abstract", "summary", "conclusion", "desicion", "createdAt", "updatedAt", "authors"],
+        "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt", "conferenceId", "status", "decisionReleasedAt", "decision_revision_id"],
+        "Papers": ["ID", "userId", "pdf", "title", "abstract", "summary", "conclusion", "desicion", "createdAt", "updatedAt", "authors", "metadata_version"],
         "Feedback": ["ID", "userId", "paperId", "score", "commentary", "createdAt", "updatedAt"],
     }
     schema = inspect(schema_engine)
@@ -120,8 +150,15 @@ def test_erd_table_and_column_names(schema_engine):
 
 def test_erd_foreign_keys(schema_engine):
     expected = {
+        "conference_deadline_audit": {"conference_id": "Conference", "actor_id": "Users"},
         "Conference": {"userId": "Users"},
-        "Submission": {"userId": "Users", "paperId": "Papers", "conferenceId": "Conference"},
+        "Submission": {
+            "userId": "Users", "paperId": "Papers", "conferenceId": "Conference",
+            "decision_revision_id": "decision_paper_revision",
+        },
+        "decision_audit": {
+            "actor_id": "Users", "submission_id": "Submission", "paper_revision_id": "decision_paper_revision",
+        },
         "Papers": {"userId": "Users"},
         "Feedback": {"userId": "Users", "paperId": "Papers"},
     }
@@ -137,24 +174,137 @@ def test_store_linked_erd_records(schema_engine):
     now = datetime(2026, 11, 11, 12)
     timestamps = {"createdAt": now, "updatedAt": now}
     with schema_engine.connect() as connection, connection.begin() as transaction:
-        connection.execute(User.__table__.insert(), {
+        connection.execute(insert(User), {
             "ID": "user-1", "firstname": "Test", "lastname": "User", "email": "test@example.test", **timestamps,
         })
-        connection.execute(Paper.__table__.insert(), {
+        connection.execute(insert(Paper), {
             "ID": "paper-1", "userId": "user-1", "pdf": "test.pdf", "title": "Test paper",
             "abstract": "Test abstract", "authors": "Test Author", "desicion": "accepted", **timestamps,
         })
-        connection.execute(Conference.__table__.insert(), {
+        connection.execute(insert(Conference), {
             "ID": "conference-1", "userId": "user-1", "deadline": now,
             "website": "https://example.test", "title": "Test conference", "description": "Test", **timestamps,
         })
-        connection.execute(Submission.__table__.insert(), {
+        connection.execute(insert(Submission), {
             "ID": "submission-1", "userId": "user-1", "paperId": "paper-1", "conferenceId": "conference-1",
             **timestamps,
         })
-        connection.execute(Feedback.__table__.insert(), {
+        connection.execute(insert(Feedback), {
             "ID": "feedback-1", "userId": "user-1", "paperId": "paper-1", "score": 4,
             "commentary": "Test feedback", **timestamps,
         })
         assert connection.execute(select(Paper.decision, Feedback.score).join(Feedback)).one() == ("accepted", 4)
         transaction.rollback()
+
+
+def test_us09_postgresql_decision_and_audit_are_atomic(schema_engine, monkeypatch):
+    """Exercise the API against migrated PostgreSQL, including an actual FK failure."""
+    from types import SimpleNamespace
+
+    from jwt import PyJWKClient
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+    from app import auth, create_app
+
+    auth._jwks_client.cache_clear()
+    monkeypatch.setattr(
+        PyJWKClient, 'get_signing_key_from_jwt', lambda self, token: SimpleNamespace(key='test-key'),
+    )
+    monkeypatch.setattr(auth.jwt, 'decode', lambda token, key, **kwargs: {
+        'sub': 'us09-chair', 'realm_access': {'roles': ['chair']}, 'azp': 'frontend',
+    } if token == 'us09-chair-token' else {})
+    app = create_app({
+        'TESTING': True,
+        'DATABASE_URL': os.environ['TEST_DATABASE_URL'],
+        'KEYCLOAK_ISSUER': 'http://localhost:8080/realms/cmt',
+        'KEYCLOAK_JWKS_URL': 'http://keycloak:8080/realms/cmt/protocol/openid-connect/certs',
+        'KEYCLOAK_CLIENT_ID': 'frontend',
+    })
+    engine = app.extensions['db_engine']
+    now = datetime(2026, 11, 16, 12)
+    timestamps = {'created_at': now, 'updated_at': now}
+    with Session(engine) as session, session.begin():
+        session.add(User(id='us09-chair', firstname='Test', lastname='Chair', email='us09@example.test', **timestamps))
+        session.flush()
+        session.add_all([
+            Paper(id='us09-paper', user_id='us09-chair', pdf='synthetic.pdf', title='Test', abstract='Test', authors='Test Author', metadata_version='us09-version', **timestamps),
+            Conference(id='us09-conference', user_id='us09-chair', title='Test', description='Test', deadline=now, **timestamps),
+        ])
+        session.flush()
+        session.add(Submission(id='us09-submission', user_id='us09-chair', paper_id='us09-paper',
+                               conference_id='us09-conference', **timestamps))
+
+    url = '/api/conferences/us09-conference/submissions/us09-submission/decision'
+    client = app.test_client()
+    client.environ_base['HTTP_AUTHORIZATION'] = 'Bearer us09-chair-token'
+
+    lock_checked = False
+
+    def verify_submission_lock(session, flush_context, instances):
+        nonlocal lock_checked
+        if lock_checked or session.get_bind() is not engine:
+            return
+        # The check runs before the decision UPDATE, independent of the SELECT's SQL.
+        lock_checked = True
+        concurrent_writes = [
+            update(Submission).where(Submission.id == 'us09-submission').values(status='withdrawn'),
+            update(Paper).where(Paper.id == 'us09-paper').values(title='Concurrent edit'),
+        ]
+        with schema_engine.connect() as other:
+            for write in concurrent_writes:
+                with pytest.raises(DBAPIError, match='lock timeout'), other.begin():
+                    other.execute(text("SET LOCAL lock_timeout = '100ms'"))
+                    other.execute(write)
+
+
+    event.listen(Session, 'before_flush', verify_submission_lock)
+    try:
+        assert client.put(url, json={'decision': 'accepted', 'paperVersion': 'us09-version'}).status_code == 200
+    finally:
+        event.remove(Session, 'before_flush', verify_submission_lock)
+    assert lock_checked
+    with Session(engine) as session:
+        submission = session.get(Submission, 'us09-submission')
+        assert submission is not None
+        assert submission.decision_released_at is None
+        assert session.scalar(select(DecisionAudit.action)) == 'accepted'
+        revision = session.get(DecisionPaperRevision, submission.decision_revision_id)
+        assert revision is not None
+        assert revision.paper_version == 'us09-version'
+
+    def invalid_audit_actor(mapper, connection, target):
+        target.actor_id = 'nonexistent-actor'
+
+    event.listen(DecisionAudit, 'before_insert', invalid_audit_actor)
+    try:
+        response = client.put(url, json={'decision': 'rejected', 'paperVersion': 'us09-version'})
+        assert response.status_code == 503
+        body = response.json
+        assert body is not None and body['referenceId']
+    finally:
+        event.remove(DecisionAudit, 'before_insert', invalid_audit_actor)
+    with Session(engine) as session:
+        submission = session.get(Submission, 'us09-submission')
+        assert submission is not None
+        assert submission.status == 'accepted'
+        assert list(session.scalars(select(DecisionAudit.action))) == ['accepted']
+        assert len(session.scalars(select(DecisionPaperRevision)).all()) == 1
+    assert client.put(url, json={'decision': 'rejected', 'paperVersion': 'us09-version'}).status_code == 200
+    with Session(engine) as session:
+        submission = session.get(Submission, 'us09-submission')
+        assert submission is not None
+        assert submission.status == 'rejected'
+        assert set(session.scalars(select(DecisionAudit.action))) == {'accepted', 'rejected'}
+    # Audit history must not be silently removed by downgrading.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv('DATABASE_URL', os.environ['TEST_DATABASE_URL'])
+        with pytest.raises(DBAPIError, match='decision paper revisions exist'):
+            command.downgrade(Config('alembic.ini'), '0006_submission_conference')
+    with engine.begin() as connection:
+        connection.execute(text('DELETE FROM decision_audit'))
+        connection.execute(text('DELETE FROM "Submission" WHERE "ID" = \'us09-submission\''))
+        connection.execute(text('DELETE FROM decision_paper_revision'))
+        connection.execute(text('DELETE FROM "Conference" WHERE "ID" = \'us09-conference\''))
+        connection.execute(text('DELETE FROM "Papers" WHERE "ID" = \'us09-paper\''))
+        connection.execute(text('DELETE FROM "Users" WHERE "ID" = \'us09-chair\''))
+    engine.dispose()

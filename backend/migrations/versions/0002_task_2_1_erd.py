@@ -95,4 +95,8 @@ def downgrade():
     require_empty(ERD_TABLES)
     for table in ERD_TABLES:
         op.drop_table(table)
-    op.get_context().script.get_revision(down_revision).module.upgrade()
+    script = op.get_context().script
+    assert script is not None
+    previous = script.get_revision(down_revision)
+    assert previous is not None
+    previous.module.upgrade()

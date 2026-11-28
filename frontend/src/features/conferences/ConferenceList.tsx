@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { keycloak } from '../../auth';
 import ConferenceForm from './ConferenceForm';
-import { ConferenceRequestError, getConferences } from './conferenceApi';
-import type { Conference, ConferenceCatalog } from './conferenceApi';
+import EditConferenceDeadlines from './EditConferenceDeadlines';
+import { ConferenceRequestError, getConferences, updateConferenceDeadlines } from './conferenceApi';
+import type { Conference, ConferenceCatalog, ConferenceDeadlines } from './conferenceApi';
 import { formatConferenceDeadline } from './deadlines';
 
 type ConferenceListProps = {
@@ -13,6 +14,9 @@ type ConferenceListProps = {
 export default function ConferenceList({ forSubmission = false, selectedId }: ConferenceListProps) {
   const [catalog, setCatalog] = useState<ConferenceCatalog | null>(null);
   const [loadError, setLoadError] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savingDeadlines, setSavingDeadlines] = useState(false);
+  const [confirmation, setConfirmation] = useState('');
 
   useEffect(() => {
     if (!keycloak.authenticated) return;
@@ -31,10 +35,24 @@ export default function ConferenceList({ forSubmission = false, selectedId }: Co
   function addConference(conference: Conference) {
     setCatalog((previous) => previous && {
       ...previous,
-      conferences: [...previous.conferences, conference].sort((first, second) =>
-        Date.parse(first.submissionDeadline) - Date.parse(second.submissionDeadline)
-        || first.name.localeCompare(second.name)),
+      conferences: sortConferences([...previous.conferences, conference]),
     });
+  }
+
+  async function saveDeadlines(conferenceId: string, changes: Partial<ConferenceDeadlines>) {
+    setSavingDeadlines(true);
+    try {
+      const updated = await updateConferenceDeadlines(conferenceId, changes);
+      setCatalog((previous) => previous && {
+        ...previous,
+        conferences: sortConferences(previous.conferences.map((conference) =>
+          conference.id === updated.id ? updated : conference)),
+      });
+      setEditingId(null);
+      setConfirmation('Deadlines updated for ' + updated.name + '.');
+    } finally {
+      setSavingDeadlines(false);
+    }
   }
 
   if (!keycloak.authenticated) {
@@ -58,23 +76,35 @@ export default function ConferenceList({ forSubmission = false, selectedId }: Co
         {selected
           ? <ConferenceDetails conference={selected} />
           : <p>This conference could not be found.</p>}
-        <a href="#conferences">Choose a conference</a>
+        <a href="#submissions">Choose a conference</a>
       </section>
     );
   }
 
   return (
     <>
-      {catalog.canCreate
+      {!forSubmission && (catalog.canCreate
         ? <ConferenceForm onCreated={addConference} />
-        : <p className="feature-plan">Only chairs can create a conference.</p>}
+        : <p className="feature-plan">Only chairs can create a conference.</p>)}
       <section className="feature-plan" aria-labelledby="conference-list-title">
         <h2 id="conference-list-title">{forSubmission ? 'Choose a conference' : 'Conferences'}</h2>
+        {confirmation && <p role="status">{confirmation}</p>}
         {catalog.conferences.length === 0 ? <p>No conferences to show.</p> : (
           <ul className="conference-list">
             {catalog.conferences.map((conference) => (
               <li key={conference.id}>
                 <ConferenceDetails conference={conference} showSubmissionActions />
+                {conference.canViewSubmissions && !forSubmission && (
+                  editingId === conference.id
+                    ? <EditConferenceDeadlines conference={conference} saving={savingDeadlines}
+                        onSave={(changes) => saveDeadlines(conference.id, changes)}
+                        onCancel={() => setEditingId(null)} />
+                    : <button className="deadline-edit-button" type="button" disabled={savingDeadlines}
+                        aria-label={'Edit deadlines for ' + conference.name}
+                        onClick={() => { setConfirmation(''); setEditingId(conference.id); }}>
+                        Edit deadlines
+                      </button>
+                )}
               </li>
             ))}
           </ul>
@@ -95,6 +125,11 @@ function ConferenceDetails({ conference, showSubmissionActions = false }: {
       <h3>{conference.name}</h3>
       <p className="conference-description">{conference.description}</p>
       <p>Submission deadline <time dateTime={conference.submissionDeadline}>{formatConferenceDeadline(deadline)}</time></p>
+      {conference.reviewDeadline && (
+        <p>Review deadline <time dateTime={conference.reviewDeadline}>
+          {formatConferenceDeadline(new Date(conference.reviewDeadline))}
+        </time></p>
+      )}
       {conference.canViewSubmissions && showSubmissionActions && (
         <a href={'#conferences?submissions=' + encodeURIComponent(conference.id)}
           aria-label={'View submissions for ' + conference.name}>
@@ -110,4 +145,10 @@ function ConferenceDetails({ conference, showSubmissionActions = false }: {
       {!submissionsOpen && <p>Submissions closed</p>}
     </div>
   );
+}
+
+function sortConferences(conferences: Conference[]): Conference[] {
+  return conferences.sort((first, second) =>
+    Date.parse(first.submissionDeadline) - Date.parse(second.submissionDeadline)
+    || first.name.localeCompare(second.name));
 }

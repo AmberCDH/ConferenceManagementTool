@@ -44,7 +44,9 @@ def _decide(app, paper_id: str, decision: str):
 @pytest.mark.parametrize("decision", [PaperDecision.ACCEPTED, PaperDecision.REJECTED])
 def test_decide_moves_a_pending_paper_to_a_final_state(app, client, decision):
     paper_id = _submit(client)
-    assert _decide(app, paper_id, decision.value).decision == decision.value
+    decided = _decide(app, paper_id, decision.value)
+    assert decided is not None
+    assert decided.decision == decision.value
     response = client.get(f"/api/papers/{paper_id}")
     assert "desicion" not in response.json
     assert decision.value not in response.get_data(as_text=True)
@@ -68,7 +70,9 @@ def test_decide_rejects_transitions_out_of_a_final_state(app, client):
 ])
 def test_an_unreleased_decision_is_hidden_from_the_author(app, client, method, kwargs):
     paper_id = _submit(client)
-    assert _decide(app, paper_id, PaperDecision.ACCEPTED.value).decision == "accepted"
+    decided = _decide(app, paper_id, PaperDecision.ACCEPTED.value)
+    assert decided is not None
+    assert decided.decision == "accepted"
 
     response = getattr(client, method)(f"/api/papers/{paper_id}", **kwargs)
     assert response.status_code == 200
@@ -78,8 +82,10 @@ def test_an_unreleased_decision_is_hidden_from_the_author(app, client, method, k
 
 def test_decide_is_idempotent_for_the_current_state(app, client):
     paper_id = _submit(client)
-    assert _decide(app, paper_id, "accepted").decision == "accepted"
-    assert _decide(app, paper_id, "accepted").decision == "accepted"
+    for _ in range(2):
+        decided = _decide(app, paper_id, "accepted")
+        assert decided is not None
+        assert decided.decision == "accepted"
 
 
 def test_decide_keeps_fields_edited_after_its_read(app, client, monkeypatch):

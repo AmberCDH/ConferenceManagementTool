@@ -79,7 +79,7 @@ export function extractMetadata(pdf: string, signal?: AbortSignal): Promise<Extr
 
 export function submitPaper(
   pdf: string,
-  payload: PaperPayload,
+  payload: PaperPayload & { conferenceId: string },
   signal?: AbortSignal,
 ): Promise<SubmittedPaper> {
   return request<SubmittedPaper>('/api/papers', {

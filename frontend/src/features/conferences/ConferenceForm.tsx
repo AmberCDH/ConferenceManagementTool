@@ -2,17 +2,12 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ConferenceRequestError, createConference } from './conferenceApi';
 import type { Conference, FieldErrors } from './conferenceApi';
-import { validateConferenceDeadlines } from './deadlines';
+import { readDeadlineFields, validateConferenceDeadlines } from './deadlines';
+import DeadlineFields from './DeadlineFields';
 
 type ConferenceFormProps = {
   onCreated: (conference: Conference) => void;
 };
-
-const deadlineFields = [
-  { name: 'submissionDeadline', label: 'Submission deadline' },
-  { name: 'reviewDeadline', label: 'Review deadline' },
-] as const;
-const localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
   const [saving, setSaving] = useState(false);
@@ -29,10 +24,7 @@ export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
     setError('');
     setFields({});
     setConfirmation('');
-    const validation = validateConferenceDeadlines({
-      submissionDeadline: String(data.get('submissionDeadline') ?? ''),
-      reviewDeadline: String(data.get('reviewDeadline') ?? ''),
-    }, Date.now());
+    const validation = validateConferenceDeadlines(readDeadlineFields(data), Date.now());
 
     if (validation.errors) {
       setError('Check the highlighted fields.');
@@ -81,20 +73,7 @@ export default function ConferenceForm({ onCreated }: ConferenceFormProps) {
         {fields.description && (
           <p id="conference-description-error" className="field-error">{fields.description}</p>
         )}
-        <fieldset className="conference-deadlines" aria-describedby="conference-time-zone">
-          <legend>Deadlines</legend>
-          <p id="conference-time-zone">Enter both deadlines in your local time ({localTimeZone}).</p>
-          {deadlineFields.map(({ name, label }) => (
-            <div key={name}>
-              <label>
-                {label}
-                <input type="datetime-local" name={name} required aria-invalid={Boolean(fields[name])}
-                  aria-describedby={fields[name] ? name + '-error' : undefined} />
-              </label>
-              {fields[name] && <p id={name + '-error'} className="field-error">{fields[name]}</p>}
-            </div>
-          ))}
-        </fieldset>
+        <DeadlineFields errors={fields} />
         <button className="conference-submit" type="submit" disabled={saving}>
           {saving ? 'Saving…' : 'Create conference'}
         </button>

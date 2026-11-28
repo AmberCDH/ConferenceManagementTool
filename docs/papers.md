@@ -24,7 +24,7 @@ Every paper endpoint requires a Keycloak access token: `Authorization: Bearer <t
 
 1. Upload the PDF with `POST /api/papers/pdf`, multipart field `pdf`.
 2. Extract metadata with `POST /api/papers/extract-metadata` and the returned reference.
-3. Review or change the metadata, then submit with `POST /api/papers`. Submission re-parses the PDF before writing the paper and rejects a damaged file; the submitted fields themselves may come from the author.
+3. Review or change the metadata, then submit with `POST /api/papers`. Include the chosen `conferenceId` to create a pending conference submission in the same transaction as the paper. The server re-parses the PDF before writing and rejects a damaged file.
 4. Fetch or update the stored paper with `GET` or `PATCH /api/papers/{id}`.
 
 ```sh
@@ -39,6 +39,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 
 curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
   "pdf": "3f2c...a1.pdf",
+  "conferenceId": "selected-conference-id",
   "title": "Paper title",
   "abstract": "Paper abstract",
   "summary": "",
@@ -48,6 +49,8 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
 ```
 
 The uploader, extractor and author are the token's `sub`; a payload that includes `userId` is rejected as an unknown field. The first successful submission links that `sub` to a `Users` row built from the token's `given_name`, `family_name` and `email` claims (falling back to `preferred_username` and then the subject), so no separate account call is needed. The uploader of a PDF and the author of the stored paper must match the same subject. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram. It is stored but not returned to authors: the outcome stays hidden until an authorized release, and no reviewer route exists yet.
+
+Linked submissions to an unknown conference or a conference without a chair return 404. The deadline and the three-submission limit per author and conference per UTC day return 409 when reached. Legacy API callers that omit `conferenceId` can still create an unlinked paper.
 
 ## Response entity
 
@@ -68,7 +71,7 @@ A submitted paper is returned as:
 }
 ```
 
-`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `authors` cannot be cleared: `null`, an empty string or a whitespace-only value returns `400 authors is required`. `userId`, `pdf` and `desicion` are not writable; reviewer roles will change the decision later, and an authorized release will add the decision to the reviewer response.
+`PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `authors` cannot be cleared: `null`, an empty string or a whitespace-only value returns `400 authors is required`. `userId`, `pdf`, `conferenceId` and `desicion` cannot be changed through the paper metadata endpoint. Chairs record private outcomes on the linked submission.
 
 ## Decision states
 

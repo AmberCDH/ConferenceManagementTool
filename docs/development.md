@@ -18,15 +18,63 @@ Conference creation and discovery require a Keycloak login. Both routes use `@lo
 
 `userId` is always the authenticated `sub`. On first creation, the API creates the missing application profile from the verified `given_name`, `family_name`, and `email` claims in the same transaction, and returns `422` when those claims are incomplete.
 
-The Submissions page reads the selected conference from `#submissions?conference=<id>`. The paper submission feature can use this ID when it connects its upload form.
+The Submissions page lets authors choose a conference. It reads the selection from `#submissions?conference=<id>` and sends it with the final paper submission.
+
+### Edit conference deadlines
+
+The owning chair can edit either or both deadlines in the conference list.
+`PATCH /api/conferences/<conference_id>/deadlines` accepts `submissionDeadline`
+and `reviewDeadline` as ISO 8601 timestamps with an offset or `Z`. The server
+checks the resulting pair in UTC and returns field errors when the dates are
+invalid or the review deadline precedes or equals the submission deadline.
+The review deadline can be updated after submissions close.
+
+Flask checks the verified chair role and conference ownership, then locks the
+conference row before applying changes. The deadline update and
+`conference_deadline_audit` insert share a transaction (SR-10). The audit records
+the conference, actor, action and UTC timestamp. An identical retry preserves
+the existing audit event.
 
 ### Chair submission list
 
-The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.
+The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. Conferences without a chair are excluded from the catalog and cannot receive new submissions. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.
 
 The catalog and submissions endpoints use the shared Keycloak login verifier. The frontend sends the bearer token through the shared API client. The backend tests exercise the routes using bearer tokens with controlled Keycloak claims.
 
-When integrating the paper submission writer, pass the selected `conferenceId` to the backend and persist it on `Submission` in the same transaction as the paper. Use the signed-in submitter's ID for `Submission.userId`. The Chair view reads `Submission.status`, so later review, decision and withdrawal workflows should update that submission's status.
+Paper creation stores the chosen conference and authenticated author on `Submission`
+in the same transaction as the paper. The API checks the deadline and daily limit
+under a conference row lock. The Chair view reads `Submission.status`.
+
+### US-09: record a private decision (UR-07, FR-D01)
+
+The owning chair can select **Accepted** or **Rejected** in the submission table.
+`PUT /api/conferences/<conference_id>/submissions/<submission_id>/decision` requires
+`decision` and the `paperVersion` returned by the chair’s submissions list. The route
+validates the Keycloak token, chair role, and conference ownership. It returns 409
+for withdrawn submissions, released decisions, and versions superseded by an author edit.
+The shared error handler logs failures with the reference ID it returns to the chair.
+
+The transaction locks the conference, submission, and paper. It saves an immutable
+paper revision, updates the submission, and inserts an audit record that references the
+revision (SR-10). The UI confirms after commit. A failed save rolls back all three writes.
+Repeating the same decision for the same recorded version returns the existing revision.
+An explicit decision on a newer version records a new revision. Existing decisions keep
+their history and show an unavailable reviewed version until the chair records them again.
+
+Author edits update the current paper version independently of any private decision.
+The chair’s view identifies the version attached to a recorded outcome when the current
+paper differs.
+
+`Submission.decisionReleasedAt` remains null when recording a decision. Only the chair
+submission endpoint currently exposes outcomes. **Future author endpoints must hide
+both accepted/rejected status and decision details until authorized release.** There is
+no author-results endpoint or release endpoint yet. Release permissions belong to US-10.
+The legacy paper-level decision column is left unchanged because outcomes are specific
+to a submission and conference. Do not use it to expose author results.
+
+Run backend tests with the disposable PostgreSQL Compose configuration. Frontend tests
+use `npm test`, including jsdom interaction tests for pending, success, and failure states;
+`npm run build` also checks TypeScript.
 
 ## Errors
 

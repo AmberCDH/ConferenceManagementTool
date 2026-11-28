@@ -72,7 +72,7 @@ describe('SubmissionPage security', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const { container } = render(<SubmissionPage />);
+    const { container } = render(<SubmissionPage conferenceId="conference-1" />);
     startSubmission(container);
     await screen.findByRole('heading', { name: /review extracted information/i });
 
@@ -99,7 +99,7 @@ describe('SubmissionPage security', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const { container } = render(<SubmissionPage />);
+    const { container } = render(<SubmissionPage conferenceId="conference-1" />);
     startSubmission(container);
     await screen.findByRole('heading', { name: /review extracted information/i });
 
@@ -125,7 +125,7 @@ describe('SubmissionPage security', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const { container } = render(<SubmissionPage />);
+    const { container } = render(<SubmissionPage conferenceId="conference-1" />);
     startSubmission(container);
     await screen.findByRole('heading', { name: /review extracted information/i });
 
@@ -137,6 +137,7 @@ describe('SubmissionPage security', () => {
     const submission = fetchMock.mock.calls.find(([url]) => String(url) === '/api/papers');
     expect(JSON.parse(String(submission?.[1]?.body))).toMatchObject({
       pdf: PDF_REFERENCE,
+      conferenceId: 'conference-1',
       title: 'New title',
       abstract: 'New abstract',
       summary: null,
@@ -149,7 +150,7 @@ describe('SubmissionPage security', () => {
     const hostileError = '\u003cimg src=x onerror="window.__xss=1">';
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: hostileError }, 400)));
 
-    const { container } = render(<SubmissionPage />);
+    const { container } = render(<SubmissionPage conferenceId="conference-1" />);
     startSubmission(container);
 
     const alert = await screen.findByRole('alert');

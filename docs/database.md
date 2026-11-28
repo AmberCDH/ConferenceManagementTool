@@ -10,7 +10,7 @@ Each table has a `varchar(255)` primary key called `ID` and two timestamp column
 | --- | --- |
 | `Users` | `firstname`, `lastname`, `email` |
 | `Conference` | `userId` → `Users.ID`, `deadline`, `website`, `title`, `description`, `reviewDeadline` |
-| `Submission` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `conferenceId` → `Conference.ID`, `status` |
+| `Submission` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `conferenceId` → `Conference.ID`, `status`, `decisionReleasedAt`, `decision_revision_id` → `decision_paper_revision.ID` |
 | `Papers` | `userId` → `Users.ID`, `pdf`, `title`, `abstract`, `summary`, `conclusion`, `authors`, `desicion` |
 | `Feedback` | `userId` → `Users.ID`, `paperId` → `Papers.ID`, `score`, `commentary` |
 
@@ -48,3 +48,30 @@ docker compose -f compose.test.yaml down --volumes
 ```
 
 The tests use a disposable PostgreSQL database. They verify the table and column names, foreign keys, model consistency, and that migration stops when an earlier table contains data.
+
+## US-09 private decisions and audit history
+
+Revision `0006_private_decisions` adds nullable `Submission.decisionReleasedAt` and the
+`decision_audit` table. Existing outcomes remain unreleased; this migration does not
+infer release permission or invent historical audit events.
+
+Audit columns are `ID`, `actor_id` (foreign key to `Users.ID`), `submission_id` (foreign
+key to `Submission.ID`), `action` (`accepted` or `rejected`, enforced by a check
+constraint), and `created_at` (UTC). Decision updates and audit inserts share one
+transaction. There is no application endpoint to modify or delete audit records.
+Revision `0007_decision_paper_revisions` assigns version identifiers to existing
+papers and stores reviewed metadata and the PDF reference in `decision_paper_revision`.
+The submission points to its current decision revision and each new audit row
+points to the revision for that action. Earlier audit rows retain their original
+fields with a null revision reference. A downgrade stops if it would discard
+recorded revisions or audit history. Migration tests use a disposable PostgreSQL database.
+
+## Conference deadline audit
+
+Revision `0007_conference_deadline_audit` adds an audit table for recorded deadline
+changes. Each row references the conference and the authenticated actor and
+stores the action and its UTC timestamp. A downgrade refuses to discard recorded
+audit entries.
+
+Revision `0008_merge_deadlines_and_us09` joins the deadline and decision migrations
+so databases that already applied either branch can upgrade to the same head.

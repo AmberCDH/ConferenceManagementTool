@@ -7,6 +7,7 @@ from app.errors import ValidationError
 from app.services.content_screening import screen_input_field
 
 MAX_USER_ID = 255
+MAX_CONFERENCE_ID = 255
 MAX_PDF_REFERENCE = 255
 MAX_TITLE = 255
 MAX_DECISION = 255
@@ -20,7 +21,7 @@ DIRECTION_CONTROLS = frozenset(
 )
 
 CREATE_FIELDS = frozenset({
-    "pdf", "title", "abstract", "summary", "conclusion", "authors",
+    "pdf", "title", "abstract", "summary", "conclusion", "authors", "conferenceId",
 })
 UPDATE_FIELDS = frozenset({
     "title", "abstract", "summary", "conclusion", "authors",
@@ -39,10 +40,12 @@ class CreatePaper:
     authors: str
     summary: str | None = None
     conclusion: str | None = None
+    conference_id: str | None = None
 
     @classmethod
     def from_payload(cls, payload: object, user_id: str) -> "CreatePaper":
         fields = allowed_fields(payload, CREATE_FIELDS)
+        conference_id = _required(fields, "conferenceId", MAX_CONFERENCE_ID) if "conferenceId" in fields else None
         return cls(
             user_id=parse_user(user_id),
             pdf=_required(fields, "pdf", MAX_PDF_REFERENCE),
@@ -51,6 +54,7 @@ class CreatePaper:
             authors=_required(fields, "authors", MAX_AUTHORS),
             summary=_optional(fields, "summary", MAX_LONG_TEXT, multiline=True),
             conclusion=_optional(fields, "conclusion", MAX_LONG_TEXT, multiline=True),
+            conference_id=conference_id,
         )
 
 
@@ -156,7 +160,7 @@ def _reject_unsupported_characters(value: str, key: str, *, multiline: bool) -> 
     for char in value:
         if multiline and char in "\n\t":
             continue
-        if char in DIRECTION_CONTROLS or unicodedata.category(char) == "Cc":
+        if char in DIRECTION_CONTROLS or unicodedata.category(char) in {"Cc", "Cs"}:
             raise ValidationError(f"{key} contains unsupported characters")
 
 

@@ -107,12 +107,12 @@ export default function App() {
       <main className="frame">
         {section ? (
           section.id === 'submissions' ? (
-            <>
-              {selectedConference && (
+            selectedConference ? (
+              <>
                 <ConferenceList forSubmission selectedId={selectedConference} />
-              )}
-              <SubmissionPage />
-            </>
+                <SubmissionPage key={selectedConference} conferenceId={selectedConference} />
+              </>
+            ) : <ConferenceList forSubmission />
           ) : (
             <section className="feature-page" aria-labelledby="page-title">
               <a className="back-link" href="#home">← Back to home</a>
