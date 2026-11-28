@@ -14,11 +14,13 @@ Add code when a feature needs it. Start with a route and a model; extract busine
 2. [The app factory](../backend/app/__init__.py) registers the Flask blueprint so the URL works.
 3. [The React component](../frontend/src/features/conferences/ConferenceList.tsx) requests the route and renders the result. Keep components and requests for a feature in its `frontend/src/features/` folder.
 
-Conference creation and discovery require a Keycloak login. Both routes use `@login_required`, and [conferenceApi.ts](../frontend/src/features/conferences/conferenceApi.ts) sends the token through `apiFetch`. `GET /api/conferences` returns `canCreate`, which is true only when `chair` is present in `realm_access.roles`. The React page shows a login prompt when the visitor is anonymous and hides the creation form from a logged-in non-chair.
+Conference creation and discovery require a Keycloak login. Both routes use `@login_required`, and [conferenceApi.ts](../frontend/src/features/conferences/conferenceApi.ts) sends the token through `apiFetch`. `GET /api/conferences` returns `canCreate`, which is true only when `chair` is present in `realm_access.roles`. A chair sees only their own conferences in the normal list; non-chairs see conferences that have an owner. The `view=submission` catalog lists all conferences with an owner and always returns `canCreate: false`. The React page shows a login prompt when the visitor is anonymous and hides the creation form from a logged-in non-chair.
 
 `userId` is always the authenticated `sub`. On first creation, the API creates the missing application profile from the verified `given_name`, `family_name`, and `email` claims in the same transaction, and returns `422` when those claims are incomplete.
 
-The Submissions page lets authors choose a conference. It reads the selection from `#submissions?conference=<id>` and sends it with the final paper submission.
+The Submissions page lets authors choose a conference. It reads the selection from `#submissions?conference=<id>` and sends it with the final paper submission. Only conferences with an owner appear in this catalog.
+
+The list response contains a `conferences` array and boolean `canCreate`. A conference summary contains `id`, `name`, `description`, and `submissionDeadline`; summaries returned for the chair's own conferences also include `reviewDeadline` and `canViewSubmissions`. `POST /api/conferences` returns `201` with the created summary in a `conference` object; invalid fields return `400`, non-chairs receive `403`, and missing required profile claims return `422`. `PATCH /api/conferences/<id>/deadlines` returns `200` with the updated summary in a `conference` object; it returns `400` for invalid dates, `403` for non-chairs, and `404` for a conference the chair does not own.
 
 ### Edit conference deadlines
 
@@ -37,9 +39,11 @@ the existing audit event.
 
 ### Chair submission list
 
-The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. Conferences without a chair are excluded from the catalog and cannot receive new submissions. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the paper title, submitting user's name and submission status.
+The Conferences page lists only the verified Chair's own conferences and shows **View submissions** for each. The author submission picker uses `GET /api/conferences?view=submission` for conference names, descriptions and deadlines. Conferences without a chair are excluded from the catalog and cannot receive new submissions. `GET /api/conferences/<conference_id>/submissions` checks the Chair role and filters by both conference ID and owner on the server. The response contains the conference id/name and each submission's id, paper title/version, author name, and status; a recorded decision's paper snapshot is included when available.
 
 The catalog and submissions endpoints use the shared Keycloak login verifier. The frontend sends the bearer token through the shared API client. The backend tests exercise the routes using bearer tokens with controlled Keycloak claims.
+
+The submissions response contains a `conference` object with `id` and `name`, and a `submissions` array. Each item includes `id`, `paperTitle`, `paperVersion`, `authorName`, and `status`, plus `recordedPaper` or `decisionReleasedAt` when present. Non-chairs receive `403`; missing or non-owned conferences return `404`.
 
 Paper creation stores the chosen conference and authenticated author on `Submission`
 in the same transaction as the paper. The API checks the deadline and daily limit
@@ -49,10 +53,14 @@ under a conference row lock. The Chair view reads `Submission.status`.
 
 The owning chair can select **Accepted** or **Rejected** in the submission table.
 `PUT /api/conferences/<conference_id>/submissions/<submission_id>/decision` requires
-`decision` and the `paperVersion` returned by the chair’s submissions list. The route
-validates the Keycloak token, chair role, and conference ownership. It returns 409
-for withdrawn submissions, released decisions, and versions superseded by an author edit.
-The shared error handler logs failures with the reference ID it returns to the chair.
+JSON fields `decision` (`accepted` or `rejected`) and `paperVersion` returned by the
+chair’s submissions list. It returns a `submission` object with the `id`, resulting `status`, and a
+`recordedPaper` object containing the recorded paper's `title` and `version`.
+The route validates the Keycloak token, chair role, and conference ownership.
+It returns `409` for withdrawn submissions, released decisions, and versions superseded
+by an author edit; invalid payloads return `400`, and missing/non-owned submissions
+return `404`. The shared error handler logs failures with the reference ID it returns
+to the chair.
 
 The transaction locks the conference, submission, and paper. It saves an immutable
 paper revision, updates the submission, and inserts an audit record that references the
@@ -72,13 +80,38 @@ no author-results endpoint or release endpoint yet. Release permissions belong t
 The legacy paper-level decision column is left unchanged because outcomes are specific
 to a submission and conference. Do not use it to expose author results.
 
-Run backend tests with the disposable PostgreSQL Compose configuration. Frontend tests
-use `npm test`, including jsdom interaction tests for pending, success, and failure states;
-`npm run build` also checks TypeScript.
+### Run tests
+
+From the repository root, run the regular backend suite, the complete backend suite
+against disposable PostgreSQL, frontend tests, and the frontend typechecked build:
+
+```powershell
+docker compose exec backend pytest -q
+docker compose exec frontend npm test
+docker compose -p cmt-cleanup-test -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+docker compose -p cmt-cleanup-test -f compose.test.yaml down --volumes
+docker compose exec frontend npm run build
+```
+
+The regular backend run uses SQLite fixtures and skips PostgreSQL integration tests
+without `TEST_DATABASE_URL` (baseline: 217 passed, 4 skipped). The Compose test service
+sets `TEST_DATABASE_URL` and runs unfiltered `pytest -q`, so it runs the full backend
+suite, including PostgreSQL integration/migration tests (baseline: 221 passed, 0
+skipped). Its database uses `tmpfs`, with no persistent volumes; `-p cmt-cleanup-test`
+isolates its Compose resources from the regular development project. The frontend test
+script runs Vitest/jsdom tests (15 passed) and Node tests (16 passed). The build command
+includes TypeScript checking. On a host frontend installation, use Node.js 24 and run
+`npm ci` followed by `npm test` and `npm run build` from `frontend`.
 
 ## Errors
 
-Raise exceptions instead of building error tuples in controllers. `app/errors.py` defines `ApiError` with the subclasses `ValidationError` (400), `NotFound` (404), `UnprocessableEntity` (422), `ServerError` (500) and `ServiceUnavailable` (503), plus the `ErrorHandler` class that the app factory instantiates once. `ErrorHandler` owns the JSON contract:
+Raise exceptions instead of building error tuples in controllers when a shared error
+response is appropriate; some route handlers intentionally return endpoint-specific
+error tuples directly. `app/errors.py` defines `ApiError` subclasses `ValidationError`
+(400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `Conflict` (409),
+`UnprocessableEntity` (422), `ServerError` (500), and `ServiceUnavailable` (503),
+plus the `ErrorHandler` class that the app factory instantiates once. `ErrorHandler`
+owns the shared JSON error contract:
 
 | Exception | Response |
 | --- | --- |
@@ -118,13 +151,13 @@ For database operations use short-lived SQLAlchemy sessions, for example `with S
 
 The application schema follows the five tables in the Task 2.1 ERD. See the [database documentation](database.md) for the exact table names, relationships, and migration instructions.
 
-Keycloak owns authentication, roles, and permissions. Paper routes validate bearer tokens with `app/auth.py` and use `g.claims["sub"]` as the author. See [authentication](authentication.md) for the Keycloak service and login flow. User submission links the subject to `Users` through `app/repositories/user_repository.py`; other features that need a user row should call the same `UserRepository.ensure`.
+Keycloak provides authentication and global realm roles; application routes enforce resource-specific authorization. Paper routes validate bearer tokens with `app/auth.py` and use `g.claims["sub"]` as the author. See [authentication](authentication.md) for the Keycloak service and login flow. Paper submission links the subject to `Users` through `app/repositories/user_repository.py`; other features that need a user row should use the existing profile-persistence logic.
 
 ## Where teammates can integrate
 
-- **Authentication:** `app/auth.py` validates Keycloak access tokens, and paper routes derive the author from `g.claims["sub"]`. Paper ownership checks live in `PaperController`. Reviewer roles and conference membership are still pending.
+- **Authentication:** `app/auth.py` validates Keycloak access tokens, and paper routes derive the author from `g.claims["sub"]`. Paper ownership checks live in `PaperController`. Chair role and conference-owner checks are implemented for chair conference operations; reviewer assignment/access and conference membership for reviewers are still pending.
 - **AI:** `app/services/ai_extraction_service.py` and `app/services/ollama_adapter.py` connect `POST /api/papers/extract-metadata` to Ollama when `OLLAMA_BASE_URL` and `OLLAMA_MODEL` are set in `.env` (with a `60` second default `OLLAMA_TIMEOUT` and automatic fallback to PDF heuristics on connection errors). See [paper submission API](papers.md#ollama-ai-metadata-extraction) for setup details. The browser never calls Ollama directly.
-- **Papers:** the submission API in `app/routes/papers.py` requires a Keycloak token, enforces author-only fetch/edit, validates PDF uploads and stores them under random names. Reviewer access and authorized downloads are still required before exposing it. The storage volume is not a public static server.
+- **Papers:** the submission API in `app/routes/papers.py` requires a Keycloak token, enforces author-only fetch/edit, validates PDF uploads and stores them under random names. Reviewer access and authorized downloads are required before adding reviewer-facing access or download features. The storage volume is not a public static server.
 - **Styling:** ordinary CSS is in `frontend/src/styles.css`. Tailwind can be added later without changing Flask or PostgreSQL.
 
 ## Dependency updates
