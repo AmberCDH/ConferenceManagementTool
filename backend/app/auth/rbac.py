@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
+from app.errors import Forbidden, Unauthorized
 from app.models.schema import Conference, Feedback, Role, Submission, UserRole
 
 ROLE_CHAIR = "chair"
@@ -102,13 +103,13 @@ class RoleService:
             def wrapper(*args, **kwargs):
                 user_id = self._current_user_id()
                 if not user_id:
-                    return {"error": "Unauthorized"}, 401
+                    raise Unauthorized("Unauthorized")
                 conference_id = kwargs.get(conference_id_param)
                 if not conference_id:
-                    return {"error": "Forbidden"}, 403
+                    raise Forbidden("Forbidden")
                 with Session(get_engine()) as session:
                     if not self.can_access_conference(session, user_id, conference_id):
-                        return {"error": "Forbidden"}, 403
+                        raise Forbidden("Forbidden")
                 return view(*args, **kwargs)
 
             return wrapper
@@ -123,13 +124,13 @@ class RoleService:
             def wrapper(*args, **kwargs):
                 user_id = self._current_user_id()
                 if not user_id:
-                    return {"error": "Unauthorized"}, 401
+                    raise Unauthorized("Unauthorized")
                 submission_id = kwargs.get(submission_id_param)
                 if not submission_id:
-                    return {"error": "Forbidden"}, 403
+                    raise Forbidden("Forbidden")
                 with Session(get_engine()) as session:
                     if not self.can_access_submission(session, user_id, submission_id):
-                        return {"error": "Forbidden"}, 403
+                        raise Forbidden("Forbidden")
                 return view(*args, **kwargs)
 
             return wrapper
@@ -148,14 +149,14 @@ class RoleService:
             def wrapper(*args, **kwargs):
                 user_id = self._current_user_id()
                 if not user_id:
-                    return {"error": "Unauthorized"}, 401
+                    raise Unauthorized("Unauthorized")
                 conference_id = kwargs.get(conference_id_param)
                 paper_id = kwargs.get(paper_id_param)
                 if not conference_id or not paper_id:
-                    return {"error": "Forbidden"}, 403
+                    raise Forbidden("Forbidden")
                 with Session(get_engine()) as session:
                     if not self.can_access_review(session, user_id, conference_id, paper_id):
-                        return {"error": "Forbidden"}, 403
+                        raise Forbidden("Forbidden")
                 return view(*args, **kwargs)
 
             return wrapper

@@ -11,7 +11,7 @@ from app.auth import login_required, role_service
 from app.auth.rbac import ROLE_CHAIR
 from app.db import get_engine
 from app.errors import (
-    Conflict, Forbidden, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
+    Conflict, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
 )
 from app.models import Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Paper, Submission, User
 
@@ -90,10 +90,9 @@ def create_conference():
 @bp.patch("/<conference_id>/deadlines")
 @with_error_reference
 @login_required
+@role_service.require_chair()
 def update_conference_deadlines(conference_id: str):
     claims = g.claims
-    if not _has_chair_role(claims):
-        raise Forbidden("Only chairs can update conference deadlines.")
 
     request_limit = request.max_content_length
     if request_limit is None or request_limit > MAX_DEADLINE_REQUEST_BYTES:
@@ -149,10 +148,9 @@ def _save_deadlines(session: Session, conference: Conference, chair_id: str, pay
 
 @bp.get("/<conference_id>/submissions")
 @login_required
+@role_service.require_chair()
 def list_conference_submissions(conference_id: str):
     claims = g.claims
-    if not _has_chair_role(claims):
-        return {"error": "Only chairs can view conference submissions."}, 403
 
     with Session(get_engine()) as session:
         rows = session.execute(
@@ -197,11 +195,10 @@ def list_conference_submissions(conference_id: str):
 @bp.put("/<conference_id>/submissions/<submission_id>/decision")
 @with_error_reference
 @login_required
+@role_service.require_chair()
 def record_decision(conference_id: str, submission_id: str):
     """US-09: only the owning chair may record an unreleased decision."""
     claims = g.claims
-    if not _has_chair_role(claims):
-        raise Forbidden("Only chairs can record decisions.")
     payload = request.get_json(silent=True)
     decision = payload.get("decision") if isinstance(payload, dict) else None
     if decision not in ("accepted", "rejected"):

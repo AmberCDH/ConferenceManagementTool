@@ -3,11 +3,12 @@ from types import SimpleNamespace
 
 import pytest
 from jwt import PyJWKClient
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app import auth, create_app
 from app.db import Base
-from app.models import Conference, Paper, Submission, User
+from app.models import Conference, Paper, Role, Submission, User, UserRole
 
 
 @pytest.fixture
@@ -34,6 +35,8 @@ def app(monkeypatch):
     timestamps = {"created_at": now, "updated_at": now}
 
     with Session(engine) as session, session.begin():
+        for role_name in ("chair", "author", "reviewer"):
+            session.add(Role(id=role_name, role=role_name))
         for user_id, name in (("chair-1", "First"), ("chair-2", "Second")):
             session.add(User(
                 id=user_id, firstname=name, lastname="Chair",
@@ -57,6 +60,11 @@ def signed_in_client(app, subject, role):
     app.config["TEST_VERIFIED_TOKENS"][token] = {
         "sub": subject, "realm_access": {"roles": [role]}, "azp": "frontend",
     }
+    with Session(app.extensions["db_engine"]) as session, session.begin():
+        if session.get(User, subject) is not None:
+            session.execute(delete(UserRole).where(UserRole.user_id == subject))
+            if session.get(Role, role) is not None:
+                session.add(UserRole(id=f"{subject}-{role}", user_id=subject, role_id=role))
     client = app.test_client()
     client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"
     return client
@@ -83,7 +91,7 @@ def test_owning_a_conference_without_the_chair_role_does_not_grant_access(app):
 def test_chair_cannot_open_unowned_conference_submissions(app, conference_id):
     client = signed_in_client(app, "chair-1", "chair")
     response = submissions(client, conference_id)
-    assert response.status_code == 404
+    assert response.status_code == 403
     assert "submissions" not in response.json
 
 

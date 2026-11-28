@@ -254,6 +254,7 @@ def test_us09_postgresql_decision_and_audit_are_atomic(schema_engine, monkeypatc
     with Session(engine) as session, session.begin():
         session.add(User(id='us09-chair', firstname='Test', lastname='Chair', email='us09@example.test', **timestamps))
         session.flush()
+        session.add(UserRole(id='us09-chair-role', user_id='us09-chair', role_id='chair'))
         session.add_all([
             Paper(id='us09-paper', user_id='us09-chair', pdf='synthetic.pdf', title='Test', abstract='Test', authors='Test Author', metadata_version='us09-version', **timestamps),
             Conference(id='us09-conference', user_id='us09-chair', title='Test', description='Test', deadline=now, **timestamps),
