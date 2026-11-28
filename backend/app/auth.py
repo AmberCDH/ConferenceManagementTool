@@ -13,7 +13,11 @@ def _jwks_client(url: str) -> PyJWKClient:
 
 
 def login_required(view):
-    """Reject the request unless it carries a valid Keycloak access token."""
+    """Validate a bearer token's signature, issuer, expiry, subject, and authorized party.
+
+    The signature must use RS256 and the ``azp`` claim must be allowed.
+    Audience (``aud``) validation is disabled.
+    """
 
     @wraps(view)
     def wrapper(*args, **kwargs):

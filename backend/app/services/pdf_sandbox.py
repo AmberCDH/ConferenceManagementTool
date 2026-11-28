@@ -1,4 +1,4 @@
-"""Resource-bounded PDF parsing, so a hostile file cannot exhaust the API process."""
+"""Parse PDFs in a child process with platform-dependent resource limits."""
 
 import json
 import os
@@ -24,7 +24,9 @@ _UNREADABLE = "could not read the uploaded PDF"
 
 
 def extract_metadata(path: Path) -> PaperMetadata:
-    """Parse the stored PDF in a child process with CPU, memory and time limits."""
+    """Parse in a child process with platform-dependent resource limits
+    and a wall-clock timeout.
+    """
     metadata, _ = extract_metadata_and_text(path)
     return metadata
 
@@ -86,6 +88,7 @@ def _main(argv: list[str]) -> int:
 
 
 def _limit_resources() -> None:
+    """Apply CPU/memory limits where supported; the parent enforces the wall-clock timeout."""
     try:
         import resource
     except ImportError:

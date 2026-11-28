@@ -210,7 +210,7 @@ def record_decision(conference_id: str, submission_id: str):
 
     try:
         with Session(get_engine()) as session, session.begin():
-            # Lock both records so ownership and withdrawal cannot change during this save.
+            # Lock both rows so ownership and submission status cannot change during the save.
             submission = session.scalar(
                 select(Submission).join(Conference, Conference.id == Submission.conference_id)
                 .where(Conference.id == conference_id, Conference.user_id == claims["sub"],
@@ -241,7 +241,7 @@ def _record_reviewed_decision(
         if recorded is not None and recorded.paper_version == version:
             return recorded
 
-    # Author metadata updates lock the same paper row through their UPDATE.
+    # Author metadata UPDATEs take this lock too, serializing edits with the version check.
     paper = session.get(Paper, submission.paper_id, with_for_update=True)
     if paper is None:
         raise NotFound("Submission paper not found.")
@@ -298,7 +298,7 @@ def _ensure_chair_profile(session: Session, claims: dict, now: datetime) -> bool
     if not (firstname and lastname and email):
         return False
 
-    # Two requests from a new chair can initialize the same application profile.
+    # Ignore a duplicate insert if concurrent requests initialize the same chair profile.
     session.execute(
         insert(User).values(
             id=subject, firstname=firstname, lastname=lastname, email=email,

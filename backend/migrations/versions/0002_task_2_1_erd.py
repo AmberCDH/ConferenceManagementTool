@@ -17,7 +17,8 @@ ERD_TABLES = ("Feedback", "Conference", "Submission", "Papers", "Users")
 
 
 def require_empty(tables):
-    # Lock before checking so another connection cannot insert rows before the drop.
+    # Hold exclusive locks while checking and replacing tables so concurrent writes cannot
+    # race the drop.
     table_list = ", ".join(f'"{table}"' for table in tables)
     # Interpolated names come from this module's fixed ERD constants, never request data.
     # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query

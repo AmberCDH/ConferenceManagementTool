@@ -22,7 +22,7 @@ def upgrade():
 
 
 def downgrade():
-    # Do not silently destroy recorded audit history.
+    # Refuse to drop the audit table while it contains recorded decisions.
     op.execute("""
         DO $$ BEGIN
             IF EXISTS (SELECT 1 FROM decision_audit) THEN

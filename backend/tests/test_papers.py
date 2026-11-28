@@ -474,7 +474,7 @@ def test_edits_to_different_fields_are_both_kept(app, client):
         abstract_edit = repository.find_by_id(paper_id)
         assert title_edit is not None and abstract_edit is not None
 
-        # Both requests read the paper before either write lands.
+        # Model concurrent edits by loading both snapshots before either update.
         repository.update(
             title_edit.id, {"title": "Revised title"}, datetime(2026, 1, 2),
         )
@@ -692,7 +692,6 @@ def test_authorized_readers_can_look_up_files_without_the_uploader_check(app, cl
 
 
 def test_upload_pdf_with_single_paper_author(client):
-    """Upload pdf format paper with single paper author."""
     data = _pdf_document(
         [[
             "Single Author Study on Distributed Systems",
@@ -729,7 +728,6 @@ def test_upload_pdf_with_single_paper_author(client):
 
 
 def test_upload_pdf_with_multiple_paper_authors(client):
-    """Upload pdf format paper with multiple paper authors."""
     authors = "Alice Smith, Bob Jones, Carol Danvers, David Kim"
     data = _pdf_document(
         [[
@@ -767,7 +765,6 @@ def test_upload_pdf_with_multiple_paper_authors(client):
 
 
 def test_upload_pdf_with_missing_data_no_author_and_no_clear_abstract(client):
-    """Upload pdf with missing data e.g. no author and no clear abstract."""
     data = _pdf_document(
         [[
             "Unstructured Notes on Quantum Computing",
@@ -789,7 +786,7 @@ def test_upload_pdf_with_missing_data_no_author_and_no_clear_abstract(client):
 
 
 def test_upload_pdf_with_special_characters_in_authors_and_text(client):
-    """Upload pdf with special characters e.g. Müller, Peña, 王 and たなか."""
+    """Preserve non-ASCII author names through extraction and submission."""
     special_authors = "Müller, Peña, 王, たなか"
     special_title = "Étude sur les Systèmes: Müller, Peña, 王 & たなか"
     data = _pdf_document(
@@ -829,7 +826,7 @@ def test_upload_pdf_with_special_characters_in_authors_and_text(client):
 
 
 def test_upload_encrypted_pdf_file_is_rejected_on_extraction(client):
-    """Upload encrypted pdf file."""
+    """Allow encrypted PDF upload but reject metadata extraction."""
     writer = PdfWriter()
     writer.add_blank_page(width=612, height=792)
     writer.encrypt("secret-password")
@@ -848,7 +845,7 @@ def test_upload_encrypted_pdf_file_is_rejected_on_extraction(client):
 
 
 def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client, monkeypatch):
-    """Information maps to the right fields and Information is accurate."""
+    """Check heuristic and mocked Ollama extraction against expected fields."""
     from app.services.ollama_adapter import OllamaAdapter
 
     expected_title = "Accurate Field Mapping in Automated Paper Processing"
@@ -889,7 +886,7 @@ def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client,
     assert upload.status_code == 201
     pdf = upload.json["pdf"]
 
-    # 1. Verify heuristic PDF extraction maps each section to the right field accurately
+    # Check deterministic extraction before enabling AI.
     extracted = client.post(
         "/api/papers/extract-metadata",
         json={"pdf": pdf},
@@ -903,7 +900,7 @@ def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client,
         "conclusion": expected_conclusion,
     }
 
-    # 2. Verify AI extraction maps each field accurately when Ollama is configured
+    # Repeat extraction with the AI adapter enabled.
     app.config["OLLAMA_BASE_URL"] = "http://localhost:11434"
     app.config["OLLAMA_MODEL"] = "test-model"
     monkeypatch.setattr(
@@ -932,7 +929,6 @@ def test_extracted_information_maps_to_right_fields_and_is_accurate(app, client,
 
 
 def test_author_can_manually_change_fields_after_auto_population(client):
-    """Author can manually change fields after auto-population."""
     pdf, _ = _upload(client)
     extracted = client.post("/api/papers/extract-metadata", json={"pdf": pdf})
     assert extracted.status_code == 200
@@ -970,7 +966,6 @@ def test_author_can_manually_change_fields_after_auto_population(client):
 
 
 def test_process_times_out_after_5_minutes_without_ai_success_and_shows_error(app, client, monkeypatch):
-    """Process times out after e.g. 5 minutes without success from the AI and shows error to user."""
     from urllib.error import URLError
 
     app.config["OLLAMA_BASE_URL"] = "http://localhost:11434"
@@ -987,7 +982,7 @@ def test_process_times_out_after_5_minutes_without_ai_success_and_shows_error(ap
         "/api/papers/extract-metadata",
         json={"pdf": pdf},
     )
-    # Expects a 60s AI timeout configuration and an HTTP timeout/service error (503/504)
+    # Verify the configured timeout is passed through and the failure reaches the client.
     assert timeout_used == [60.0]
     assert response.status_code in (503, 504)
     assert "error" in response.json
@@ -1006,7 +1001,6 @@ def test_process_times_out_after_5_minutes_without_ai_success_and_shows_error(ap
     ],
 )
 def test_input_fields_are_screened_and_rejected_for_scripts_and_urls(client, field, malicious_value):
-    """Input fields are screened on malicious content and rejected for e.g. scripts, urls."""
     pdf, _ = _upload(client)
     response = client.post(
         "/api/papers",
@@ -1026,7 +1020,7 @@ def test_input_fields_are_screened_and_rejected_for_scripts_and_urls(client, fie
     ],
 )
 def test_pdfs_are_screened_on_malicious_content_and_rejected_for_sql_queries(client, malicious_line):
-    """PDFs are screened on malicious content and rejected if containing e.g. sql queries."""
+    """Reject extracted PDF text containing screened malicious content."""
     data = _pdf_document(
         [[
             "Paper With Embedded Malicious Payload",
@@ -1051,7 +1045,7 @@ def test_pdfs_are_screened_on_malicious_content_and_rejected_for_sql_queries(cli
 
 
 def test_upload_rejects_pdf_with_embedded_javascript_action(app, client):
-    """PDFs containing active /JavaScript or /Launch dictionary objects are rejected at upload."""
+    """Reject an embedded JavaScript action during upload."""
     malicious_pdf = (
         b"%PDF-1.4\n"
         b"1 0 obj << /Type /Catalog /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n"
@@ -1063,7 +1057,7 @@ def test_upload_rejects_pdf_with_embedded_javascript_action(app, client):
 
 
 def test_upload_and_extract_accept_academic_pdf_with_open_action_prose_and_math(client):
-    """Benign LaTeX/academic PDFs with /OpenAction, 'select...from...where', and '< input' are accepted."""
+    """Accept benign PDF navigation actions and academic prose/math syntax."""
     writer = PdfWriter()
     writer.add_blank_page(width=612, height=792)
     writer._root_object[NameObject("/OpenAction")] = DictionaryObject({
@@ -1211,7 +1205,7 @@ def test_extract_metadata_uses_ai_when_configured_and_falls_back_on_outage(app, 
         "authors": "LLM Author",
         "abstract": "LLM Abstract",
         "summary": "LLM generated summary.",
-        # Falls back to PDF heuristic conclusion when LLM returns None
+        # A null model field falls back to the heuristic value.
         "conclusion": "This is the conclusion of the paper.",
     }
 

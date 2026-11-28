@@ -18,10 +18,8 @@ class PaperDecision(StrEnum):
     REJECTED = "rejected"
 
 
-# State pattern for Papers.desicion: this table declares every allowed transition and
-# decide() is the only method that performs one. Author-facing updates cannot touch the
-# column, a repeated state is a no-op so a retried reviewer request still succeeds, and
-# accepted/rejected are terminal. The reviewer route will call decide() once roles exist.
+# Legacy Papers.desicion transitions. Author metadata updates cannot change this field;
+# accepted/rejected are terminal. Conference decisions are stored on Submission instead.
 ALLOWED_DECISIONS = {
     PaperDecision.PENDING: frozenset({PaperDecision.ACCEPTED, PaperDecision.REJECTED}),
     PaperDecision.ACCEPTED: frozenset(),
@@ -51,8 +49,6 @@ class PaperService:
         return self.repository.save(paper, conference_id=create.conference_id)
 
     def decide(self, paper_id: str, decision: str) -> Paper | None:
-        # TODO(auth): expose this through a reviewer route after checking the role and
-        # that the reviewer is assigned to the paper's conference.
         paper = self.repository.find_by_id(paper_id)
         if paper is None:
             return None

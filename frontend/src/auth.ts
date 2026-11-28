@@ -6,8 +6,7 @@ export const keycloak = new Keycloak({
   clientId: 'frontend',
 });
 
-// Runs once, before React starts. Never throws: the app must stay usable
-// even if Keycloak is down.
+// Initialize before rendering; keep the UI available if Keycloak is unreachable.
 export async function initAuth(): Promise<void> {
   try {
     await keycloak.init({
@@ -17,6 +16,6 @@ export async function initAuth(): Promise<void> {
       checkLoginIframe: false,
     });
   } catch (error) {
-    console.error('Keycloak could not be initialised; continuing without login.', error); // Need to consider what to do in this case!!
+    console.error('Keycloak could not be initialised; continuing without login.', error);
   }
 }
