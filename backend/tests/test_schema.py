@@ -1,12 +1,12 @@
 """PostgreSQL integration tests for the schema, migrations, and chair decisions."""
 
-from datetime import datetime
 import os
+from datetime import datetime
 
 from alembic import command
 from alembic.config import Config
 import pytest
-from sqlalchemy import create_engine, insert, inspect, select, text, update
+from sqlalchemy import create_engine, inspect, insert, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
