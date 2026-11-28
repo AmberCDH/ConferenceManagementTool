@@ -4,8 +4,15 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="small bug fix: user register">
+    <list default="true" id="685013fd-9bd1-452f-afbc-e73334a92868" name="Changes" comment="bug fix">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/app/routes/conferences.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/app/routes/conferences.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/tests/test_conferences.py" beforeDir="false" afterPath="$PROJECT_DIR$/backend/tests/test_conferences.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/authentication.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/authentication.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/database.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/database.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/development.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/development.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/features/conferences/ConferenceList.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/conferences/ConferenceList.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/features/conferences/conferenceApi.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/features/conferences/conferenceApi.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/infra/keycloak/import/cmt-realm.json" beforeDir="false" afterPath="$PROJECT_DIR$/infra/keycloak/import/cmt-realm.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
@@ -16,7 +23,7 @@
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="feature/auth" />
+        <entry key="$PROJECT_DIR$" value="dev" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -38,23 +45,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000200324784563" />
-      <entry key="MS500" value="1.1475769317465867" />
-      <entry key="S2" value="2.0074494421063167" />
-      <entry key="S5" value="2.515761673120746" />
-      <entry key="S10" value="2.7402699163933755" />
-      <entry key="S30" value="2.912386980062041" />
-      <entry key="S60" value="3.0991579205076407" />
-      <entry key="M2" value="4.228237756010914" />
-      <entry key="M5" value="9.057013518578039" />
-      <entry key="M10" value="17.710257450985985" />
-      <entry key="M15" value="25.692902024770124" />
-      <entry key="M30" value="45.9317864357079" />
-      <entry key="H1" value="74.94937554997401" />
-      <entry key="H2" value="114.08114334304196" />
-      <entry key="H4" value="172.8658159734125" />
-      <entry key="D1" value="317.50977767914964" />
-      <entry key="W1" value="363.399167634262" />
+      <entry key="MS100" value="1.0002293756711949" />
+      <entry key="MS500" value="1.1871153733490865" />
+      <entry key="S2" value="1.657699281809319" />
+      <entry key="S5" value="1.845689516712438" />
+      <entry key="S10" value="1.9196137867128993" />
+      <entry key="S30" value="1.9724527258357005" />
+      <entry key="S60" value="1.9864111504846895" />
+      <entry key="M2" value="2.040120139781558" />
+      <entry key="M5" value="3.730289551399249" />
+      <entry key="M10" value="8.804071275763494" />
+      <entry key="M15" value="13.026003019834782" />
+      <entry key="M30" value="22.008558105427795" />
+      <entry key="H1" value="41.97873147004545" />
+      <entry key="H2" value="87.82359956943984" />
+      <entry key="H4" value="164.9125362152587" />
+      <entry key="D1" value="377.48726842576013" />
+      <entry key="W1" value="452.54392855768737" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -63,36 +70,36 @@
       <entry key="S5" value="0.0" />
       <entry key="S10" value="0.0" />
       <entry key="S30" value="0.0" />
-      <entry key="S60" value="3.923347637843502E-181" />
-      <entry key="M2" value="6.263663175685219E-91" />
-      <entry key="M5" value="8.29337605168784E-37" />
-      <entry key="M10" value="9.10679748961614E-19" />
-      <entry key="M15" value="9.39529568881682E-13" />
-      <entry key="M30" value="9.69293334796894E-7" />
-      <entry key="H1" value="9.845269599136894E-4" />
-      <entry key="H2" value="0.03137717259272563" />
-      <entry key="H4" value="0.17713602849992194" />
-      <entry key="D1" value="0.7494071239255783" />
-      <entry key="W1" value="0.9596271912846959" />
+      <entry key="S60" value="4.6261981391144013E-243" />
+      <entry key="M2" value="6.801616086721156E-122" />
+      <entry key="M5" value="3.4122814554515133E-49" />
+      <entry key="M10" value="5.8414736629137865E-25" />
+      <entry key="M15" value="6.987925753533637E-17" />
+      <entry key="M30" value="8.359381408653179E-9" />
+      <entry key="H1" value="9.142965278646278E-5" />
+      <entry key="H2" value="0.00956188542006561" />
+      <entry key="H4" value="0.09778489361892985" />
+      <entry key="D1" value="0.6787533112399486" />
+      <entry key="W1" value="0.946147511847326" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.9526570814975972" />
-      <entry key="MS500" value="1.1364497538131801" />
-      <entry key="S2" value="2.0024382323416443" />
-      <entry key="S5" value="2.5132231739600375" />
-      <entry key="S10" value="2.738882262020688" />
-      <entry key="S30" value="2.9118898251941667" />
-      <entry key="S60" value="3.0988234419277725" />
-      <entry key="M2" value="4.227843088688341" />
-      <entry key="M5" value="9.056565288995715" />
-      <entry key="M10" value="17.709816655816546" />
-      <entry key="M15" value="25.692483674121465" />
-      <entry key="M30" value="45.9314307218823" />
-      <entry key="H1" value="74.95008617289801" />
-      <entry key="H2" value="114.11232453732477" />
-      <entry key="H4" value="173.04280978706092" />
-      <entry key="D1" value="318.2591421158992" />
-      <entry key="W1" value="364.35878784392565" />
+      <entry key="MS100" value="0.9462746493333026" />
+      <entry key="MS500" value="1.1740225786309377" />
+      <entry key="S2" value="1.653109529164134" />
+      <entry key="S5" value="1.8436437161793058" />
+      <entry key="S10" value="1.9185496218820892" />
+      <entry key="S30" value="1.9720881728498174" />
+      <entry key="S60" value="1.9862275759374115" />
+      <entry key="M2" value="2.0400255399095424" />
+      <entry key="M5" value="3.7302055278010866" />
+      <entry key="M10" value="8.803945603954183" />
+      <entry key="M15" value="13.02585015863413" />
+      <entry key="M30" value="22.008331536782748" />
+      <entry key="H1" value="41.97848281935481" />
+      <entry key="H2" value="87.83278065892942" />
+      <entry key="H4" value="165.01000244526597" />
+      <entry key="D1" value="378.1659259417429" />
+      <entry key="W1" value="453.49006049636534" />
     </decayedShown>
   </component>
   <component name="ProblemsViewState">
@@ -115,7 +122,8 @@
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;dev&quot;,
+    &quot;Vitest.SubmissionPage security.renders a server error as text instead of HTML.executor&quot;: &quot;Run&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;feature/us-05-create-conference&quot;,
     &quot;git.auto.fetch.suggestion.counter&quot;: &quot;3&quot;,
     &quot;javascript.preferred.runtime.type.id&quot;: &quot;node&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
@@ -130,13 +138,27 @@
     &quot;npm.typecheck.executor&quot;: &quot;Run&quot;,
     &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
     &quot;settings.editor.selected.configurable&quot;: &quot;reference.settingsdialog.IDE.editor.colors.com.intellij.openapi.options.colors.pages.CustomColorsPage&quot;,
-    &quot;ts.external.directory.path&quot;: &quot;/home/amber/WebstormProjects/ConferenceManagementTool/frontend/node_modules/typescript/lib&quot;
+    &quot;ts.external.directory.path&quot;: &quot;/home/amber/.local/share/JetBrains/Toolbox/apps/webstorm/plugins/javascript-plugin/jsLanguageServicesImpl/external&quot;
   }
 }</component>
   <component name="PyDebuggerOptionsProvider">
     <option name="myDebuggerBackend" value="DEBUGPY" />
   </component>
-  <component name="RunManager" selected="Python.test_auth">
+  <component name="RunManager" selected="npm.dev">
+    <configuration name="SubmissionPage security.renders a server error as text instead of HTML" type="JavaScriptTestRunnerVitest" temporary="true" nameIsGenerated="true">
+      <node-interpreter value="project" />
+      <vitest-package value="$PROJECT_DIR$/frontend/node_modules/vitest" />
+      <working-dir value="$PROJECT_DIR$/frontend" />
+      <vitest-options value="--run" />
+      <envs />
+      <scope-kind value="TEST" />
+      <test-file value="$PROJECT_DIR$/frontend/src/features/submissions/SubmissionPage.test.tsx" />
+      <test-names>
+        <test-name value="SubmissionPage security" />
+        <test-name value="renders a server error as text instead of HTML" />
+      </test-names>
+      <method v="2" />
+    </configuration>
     <configuration name="test_auth" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="ConferenceManagementTool" />
       <option name="ENV_FILES" value="" />
@@ -159,16 +181,6 @@
       <option name="MODULE_MODE" value="false" />
       <option name="REDIRECT_INPUT" value="false" />
       <option name="INPUT_FILE" value="" />
-      <method v="2" />
-    </configuration>
-    <configuration name="build" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
-      <package-json value="$PROJECT_DIR$/frontend/package.json" />
-      <command value="run" />
-      <scripts>
-        <script value="build" />
-      </scripts>
-      <node-interpreter value="project" />
-      <envs />
       <method v="2" />
     </configuration>
     <configuration name="dev" type="js.build_tools.npm" temporary="true" nameIsGenerated="true">
@@ -203,11 +215,11 @@
     </configuration>
     <recent_temporary>
       <list>
+        <item itemvalue="npm.dev" />
+        <item itemvalue="Vitest.SubmissionPage security.renders a server error as text instead of HTML" />
         <item itemvalue="Python.test_auth" />
         <item itemvalue="npm.typecheck" />
         <item itemvalue="npm.preview" />
-        <item itemvalue="npm.dev" />
-        <item itemvalue="npm.build" />
       </list>
     </recent_temporary>
   </component>
@@ -236,6 +248,7 @@
       <workItem from="1794995608844" duration="2960000" />
       <workItem from="1794998815686" duration="138000" />
       <workItem from="1794998969955" duration="2303000" />
+      <workItem from="1795171955795" duration="2804000" />
     </task>
     <task id="LOCAL-00001" summary="paper and pdf creation">
       <option name="closed" value="true" />
@@ -285,16 +298,67 @@
       <option name="project" value="LOCAL" />
       <updated>1795001208549</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="used error handlers for auth">
+      <option name="closed" value="true" />
+      <created>1795171356824</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1795171356824</updated>
+    </task>
+    <task id="LOCAL-00008" summary="added submission tests">
+      <option name="closed" value="true" />
+      <created>1795174574693</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1795174574693</updated>
+    </task>
+    <task id="LOCAL-00009" summary="added reusable components">
+      <option name="closed" value="true" />
+      <created>1795174724126</created>
+      <option name="number" value="00009" />
+      <option name="presentableId" value="LOCAL-00009" />
+      <option name="project" value="LOCAL" />
+      <updated>1795174724126</updated>
+    </task>
+    <task id="LOCAL-00010" summary="feedback Authors field required">
+      <option name="closed" value="true" />
+      <created>1795437025765</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1795437025765</updated>
+    </task>
+    <task id="LOCAL-00011" summary="bruno to gitignore">
+      <option name="closed" value="true" />
+      <created>1795606622618</created>
+      <option name="number" value="00011" />
+      <option name="presentableId" value="LOCAL-00011" />
+      <option name="project" value="LOCAL" />
+      <updated>1795606622618</updated>
+    </task>
+    <task id="LOCAL-00012" summary="fixed migrations">
+      <option name="closed" value="true" />
+      <created>1795607779177</created>
+      <option name="number" value="00012" />
+      <option name="presentableId" value="LOCAL-00012" />
+      <option name="project" value="LOCAL" />
+      <updated>1795607779177</updated>
+    </task>
+    <task id="LOCAL-00013" summary="bug fix">
+      <option name="closed" value="true" />
+      <created>1795608594240</created>
+      <option name="number" value="00013" />
+      <option name="presentableId" value="LOCAL-00013" />
+      <option name="project" value="LOCAL" />
+      <updated>1795608594240</updated>
+    </task>
+    <option name="localTasksCounter" value="14" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
     <option name="version" value="3" />
-    <option name="exactExcludedFiles">
-      <list>
-        <option value="$PROJECT_DIR$/frontend/vite.config.js" />
-      </list>
-    </option>
   </component>
   <component name="Vcs.Log.Tabs.Properties">
     <option name="TAB_STATES">
@@ -314,6 +378,15 @@
     <MESSAGE value="added error handling" />
     <MESSAGE value="removed arabic for security measures and deleted decision-making from author" />
     <MESSAGE value="Added Semgrep in the CI/CD as SAST" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added Semgrep in the CI/CD as SAST" />
+    <MESSAGE value="used error handlers for auth" />
+    <MESSAGE value="init paper submission" />
+    <MESSAGE value="added submission tests" />
+    <MESSAGE value="added reusable components" />
+    <MESSAGE value="feedback Authors field required" />
+    <MESSAGE value="Updated author(s), removed tabs altogether, user is able to edit paper directly." />
+    <MESSAGE value="bruno to gitignore" />
+    <MESSAGE value="fixed migrations" />
+    <MESSAGE value="bug fix" />
+    <option name="LAST_COMMIT_MESSAGE" value="bug fix" />
   </component>
 </project>

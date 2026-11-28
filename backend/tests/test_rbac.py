@@ -79,7 +79,7 @@ def app():
 
             # Paper & Submission (paper-1 submitted to conf-1 by u-author)
             session.add(
-                Paper(id="paper-1", user_id="u-author", pdf="/data/papers/p1.pdf", title="P1", abstract="Abs", created_at=now, updated_at=now)
+                Paper(id="paper-1", user_id="u-author", pdf="/data/papers/p1.pdf", title="P1", abstract="Abs", authors="A One", created_at=now, updated_at=now)
             )
             session.add(
                 Submission(id="sub-1", user_id="u-author", paper_id="paper-1", conference_id="conf-1", created_at=now, updated_at=now)

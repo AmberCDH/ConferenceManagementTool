@@ -2,7 +2,7 @@
 
 A Conference Management Tool (CMT) is used for managing academic conferences. It allows organisers/chairs to manage conferences, authors to submit papers and reviewers to evaluate submissions.
 
-This repository currently contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. Conference workflows, authentication and AI are not implemented yet.
+This repository contains the development foundation: a React + TypeScript frontend built with Vite, a Flask API and PostgreSQL with the application database schema. The backend also implements the paper submission workflow: PDF upload, metadata extraction (with optional Ollama AI extraction and heuristic fallback), submission and metadata updates. Conference workflows are not implemented yet. Paper endpoints require a Keycloak bearer token; see the [paper API](docs/papers.md#authorization).
 
 ## Start the project
 
@@ -26,7 +26,16 @@ docker compose down
 
 `down` stops the project and preserves the database and paper storage. Do not add `--volumes` unless you intend to delete that data.
 
-The frontend, pgAdmin and PostgreSQL ports are published only on your own computer. Requests to `/api` are forwarded by Vite to Flask. PostgreSQL and Flask are reachable within the Compose network. This setup uses development servers and is intended for local development, not public deployment.
+The frontend, Flask, pgAdmin and PostgreSQL ports are published only on your own computer. Requests to `/api` are forwarded by Vite to Flask. Flask is published on `127.0.0.1:5000` so a frontend started on the host can reach the Compose backend. This setup uses development servers and is intended for local development, not public deployment.
+
+To run only the frontend on the host, leave the Compose backend running and stop the Compose frontend first; both use port 5173:
+
+```sh
+docker compose stop frontend
+cd frontend
+npm ci
+npm run dev
+```
 
 ## Structure
 
@@ -40,7 +49,10 @@ backend/
     config.py            Environment-based settings
     db.py                SQLAlchemy engine and shared model base
     routes/              API routes grouped by feature
-    models/              Application database models
+    controllers/         HTTP request handling for feature workflows
+    services/            Paper business logic and submission workflow
+    repositories/        Database persistence for feature models
+    models/              Application database models and request entities
   migrations/            Versioned database migrations
   tests/                 Backend tests
 docs/
@@ -61,9 +73,9 @@ docker compose exec backend alembic upgrade head
 docker compose exec backend alembic check
 ```
 
-The build includes TypeScript checking. Tests cover API availability, a database query, a database outage and JSON errors. CI also runs Semgrep static analysis; see [static analysis](docs/development.md#static-analysis-sast) for the local command and suppression policy. Unit tests use an isolated in-memory SQLite connection; the running start page checks the real PostgreSQL connection.
+The build includes TypeScript checking. Tests cover API availability, a database query, a database outage, JSON errors and the paper submission workflow. Unit tests use isolated SQLite connections; the running start page checks the real PostgreSQL connection.
 
-The current migration creates the five Task 2.1 application tables. See the [database documentation](docs/database.md) for the ERD mapping and PostgreSQL test command. Regular `pytest` runs skip the schema tests unless an isolated test database is configured.
+The migrations create the five Task 2.1 application tables and add `Papers.authors` for the submission API. See the [database documentation](docs/database.md) for the ERD mapping and PostgreSQL test command. Regular `pytest` runs skip the schema tests unless an isolated test database is configured.
 
 Public status endpoints:
 
@@ -72,9 +84,21 @@ Public status endpoints:
 | `GET /api/health` | Flask is running; no database query. |
 | `GET /api/ready` | Flask can query the database; returns 503 when unavailable. |
 
+Paper submission endpoints:
+
+| Endpoint | Meaning |
+| --- | --- |
+| `POST /api/papers/pdf` | Upload a PDF as multipart field `pdf`; returns a stored PDF reference. |
+| `POST /api/papers/extract-metadata` | Extract title, authors, abstract, summary and conclusion from an uploaded PDF. |
+| `POST /api/papers` | Submit a paper from the `CreatePaper` fields. |
+| `GET /api/papers/{id}` | Fetch a submitted paper. |
+| `PATCH /api/papers/{id}` | Update paper metadata. |
+
+See [paper submission API](docs/papers.md) for payloads, validation and the class-to-module mapping.
+
 ## Configuration
 
-Copy `.env.example` to `.env`; keep `.env` out of Git. Its credentials are for local development only. `FRONTEND_PORT` can be changed if port 5173 is in use.
+Copy `.env.example` to `.env`; keep `.env` out of Git. Its credentials are for local development only. `FRONTEND_PORT` and `BACKEND_PORT` select the host ports for Vite and Flask; change them if 5173 or 5000 is already in use.
 
 Database connection settings are passed to Flask by Compose. `DB_HOST` is the Compose service name `db`. An optional `DATABASE_URL` override is supported by Flask and Alembic for testing or a future deployment; it is not needed for the standard Docker setup.
 
@@ -84,9 +108,9 @@ PostgreSQL initializes its credentials when its data volume is first created. Ed
 
 ## Team integration
 
-Keycloak and Ollama are intentionally absent and not required to start this project. See [development notes](docs/development.md) for where teammates can add authentication, AI and application features.
+Keycloak runs as a Compose service and owns login; see [authentication](docs/authentication.md). Ollama also runs as a Compose service (`ollama`) and automatically pulls `qwen3:0.6b` into a persistent Docker volume on startup — see the [Ollama guide in `docs/papers.md`](docs/papers.md#ollama-ai-metadata-extraction) and [development notes](docs/development.md). Paper endpoints return 401 without a Keycloak token; see the [paper API](docs/papers.md#authorization).
 
-Before adding confidential data, the team needs to implement the access controls described in the project requirements. This foundation exposes only status checks and contains no account or paper workflows.
+Before adding confidential data, the team needs reviewer roles, assignment checks and authorized downloads. Paper upload, submission, fetch and edit now require authentication and author-only ownership; see the [paper API](docs/papers.md#authorization).
 
 ## Browse the database with pgAdmin
 

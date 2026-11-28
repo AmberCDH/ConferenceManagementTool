@@ -1,11 +1,11 @@
-"""Add RBAC tables, fix Conference-Submission FK, and allow draft Feedback rows."""
+"""Add RBAC tables and allow draft Feedback rows."""
 
 from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0003"
-down_revision = "0002"
+revision = "0009_rbac_schema"
+down_revision = "0008_merge_deadlines_and_us09"
 branch_labels = None
 depends_on = None
 
@@ -45,18 +45,6 @@ def upgrade():
         ],
     )
 
-    op.drop_column("Conference", "SubmissionId")
-    op.add_column(
-        "Submission",
-        sa.Column(
-            "conferenceId",
-            sa.String(255),
-            sa.ForeignKey("Conference.ID", ondelete="CASCADE"),
-            nullable=False,
-        ),
-    )
-    op.create_index("ix_submission_conferenceId", "Submission", ["conferenceId"])
-
     op.alter_column("Feedback", "score", existing_type=sa.Integer(), nullable=True)
     op.alter_column(
         "Feedback", "commentary", existing_type=sa.String(255), nullable=True
@@ -68,13 +56,6 @@ def downgrade():
         "Feedback", "commentary", existing_type=sa.String(255), nullable=False
     )
     op.alter_column("Feedback", "score", existing_type=sa.Integer(), nullable=False)
-
-    op.drop_index("ix_submission_conferenceId", table_name="Submission")
-    op.drop_column("Submission", "conferenceId")
-    op.add_column(
-        "Conference",
-        sa.Column("SubmissionId", sa.String(255), sa.ForeignKey("Submission.ID")),
-    )
 
     op.drop_index("ix_users_roles_userId", table_name="UsersRoles")
     op.drop_table("UsersRoles")

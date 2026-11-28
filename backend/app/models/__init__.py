@@ -2,6 +2,9 @@
 
 from app.models.schema import (
     Conference,
+    ConferenceDeadlineAudit,
+    DecisionAudit,
+    DecisionPaperRevision,
     Feedback,
     Paper,
     Role,
@@ -12,6 +15,9 @@ from app.models.schema import (
 
 __all__ = [
     "Conference",
+    "ConferenceDeadlineAudit",
+    "DecisionAudit",
+    "DecisionPaperRevision",
     "Feedback",
     "Paper",
     "Role",

@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { getReadiness } from './api';
 import ConferenceList from './features/conferences/ConferenceList';
+import ConferenceSubmissions from './features/conferences/ConferenceSubmissions';
 import HomePage from './features/home/HomePage';
 import { keycloak } from './auth';
 import WhoAmI from './features/auth/WhoAmI';
+import SubmissionPage from './features/submissions/SubmissionPage';
 
 const sections = [
   {
     id: 'conferences', name: 'Conferences',
     description: 'Set up conferences, define deadlines, and organize the program committee.',
-    tasks: ['Create a conference', 'Set submission and review deadlines', 'Manage the program committee'],
+    tasks: ['Update deadlines', 'Manage the program committee'],
   },
   {
     id: 'submissions', name: 'Submissions',
@@ -37,14 +39,18 @@ const connectionLabels: Record<ConnectionState, string> = {
 };
 
 export default function App() {
-  const [page, setPage] = useState(() => window.location.hash.slice(1));
+  const [location, setLocation] = useState(() => window.location.hash.slice(1));
   const [connection, setConnection] = useState<ConnectionState>('checking');
   const [attempt, setAttempt] = useState(0);
+  const [page, query] = location.split('?', 2);
   const section = sections.find(({ id }) => id === page);
+  const params = new URLSearchParams(query);
+  const selectedConference = params.get('conference');
+  const submissionsConference = page === 'conferences' ? params.get('submissions') : null;
 
   useEffect(() => {
     function onNavigate() {
-      setPage(window.location.hash.slice(1));
+      setLocation(window.location.hash.slice(1));
       window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', onNavigate);
@@ -100,16 +106,29 @@ export default function App() {
 
       <main className="frame">
         {section ? (
-          <section className="feature-page" aria-labelledby="page-title">
-            <a className="back-link" href="#home">← Back to home</a>
-            <h1 id="page-title">{section.name}</h1>
-            <p className="intro">{section.description}</p>
-            {section.id === 'conferences' && <ConferenceList />}
-            <div className="feature-plan">
-              <h2>Planned features</h2>
-              <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
-            </div>
-          </section>
+          section.id === 'submissions' ? (
+            selectedConference ? (
+              <>
+                <ConferenceList forSubmission selectedId={selectedConference} />
+                <SubmissionPage key={selectedConference} conferenceId={selectedConference} />
+              </>
+            ) : <ConferenceList forSubmission />
+          ) : (
+            <section className="feature-page" aria-labelledby="page-title">
+              <a className="back-link" href="#home">← Back to home</a>
+              <h1 id="page-title">{section.name}</h1>
+              <p className="intro">{section.description}</p>
+              {section.id === 'conferences' && (submissionsConference
+                ? <ConferenceSubmissions key={submissionsConference} conferenceId={submissionsConference} />
+                : <ConferenceList />)}
+              {!submissionsConference && (
+                <div className="feature-plan">
+                  <h2>Planned features</h2>
+                  <ul>{section.tasks.map((task) => <li key={task}>{task}</li>)}</ul>
+                </div>
+              )}
+            </section>
+          )
         ) : (
           <HomePage sections={sections} />
         )}
