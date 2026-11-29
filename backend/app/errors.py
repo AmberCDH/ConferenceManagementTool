@@ -105,7 +105,6 @@ class ErrorHandler:
         response.content_type = "application/json"
         return response
 
-
     def _body(self, message: str, status: int) -> dict[str, str]:
         body = {"error": message}
         if g.get("include_error_reference"):

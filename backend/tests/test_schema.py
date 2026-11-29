@@ -1,12 +1,12 @@
-"""PostgreSQL integration tests for the Task 2.1 ERD."""
+"""PostgreSQL integration tests for the schema, migrations, and chair decisions."""
 
-from datetime import datetime
 import os
+from datetime import datetime
 
 from alembic import command
 from alembic.config import Config
 import pytest
-from sqlalchemy import create_engine, insert, inspect, select, text, update
+from sqlalchemy import create_engine, inspect, insert, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
@@ -198,7 +198,7 @@ def test_store_linked_erd_records(schema_engine):
 
 
 def test_us09_postgresql_decision_and_audit_are_atomic(schema_engine, monkeypatch):
-    """Exercise the API against migrated PostgreSQL, including an actual FK failure."""
+    """Verify decision and audit writes roll back together on a foreign-key failure."""
     from types import SimpleNamespace
 
     from jwt import PyJWKClient
@@ -244,7 +244,7 @@ def test_us09_postgresql_decision_and_audit_are_atomic(schema_engine, monkeypatc
         nonlocal lock_checked
         if lock_checked or session.get_bind() is not engine:
             return
-        # The check runs before the decision UPDATE, independent of the SELECT's SQL.
+        # Confirm the route's row locks block concurrent writes to the submission and paper.
         lock_checked = True
         concurrent_writes = [
             update(Submission).where(Submission.id == 'us09-submission').values(status='withdrawn'),
@@ -295,7 +295,7 @@ def test_us09_postgresql_decision_and_audit_are_atomic(schema_engine, monkeypatc
         assert submission is not None
         assert submission.status == 'rejected'
         assert set(session.scalars(select(DecisionAudit.action))) == {'accepted', 'rejected'}
-    # Audit history must not be silently removed by downgrading.
+    # The migration must refuse to discard recorded paper revisions.
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv('DATABASE_URL', os.environ['TEST_DATABASE_URL'])
         with pytest.raises(DBAPIError, match='decision paper revisions exist'):

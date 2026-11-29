@@ -4,7 +4,7 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    """Shared metadata for future application models and Alembic."""
+    """Shared SQLAlchemy metadata for application models and Alembic."""
 
 
 def init_db(app):

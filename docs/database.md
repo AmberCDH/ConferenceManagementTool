@@ -1,10 +1,10 @@
 # Application database
 
-The Task 2.1 ERD defines five application tables. SQLAlchemy models are in [schema.py](../backend/app/models/schema.py). Keycloak manages the tables in the red box separately.
+The Task 2.1 ERD defines five core application tables. SQLAlchemy models are in [schema.py](../backend/app/models/schema.py). Migrations also create supporting submission, audit, and decision-revision tables, plus Alembic's version table. Keycloak uses its own database and does not add tables to the application schema.
 
 ## Tables
 
-Each table has a `varchar(255)` primary key called `ID` and two timestamp columns called `createdAt` and `updatedAt`.
+Each of the five ERD tables has a `varchar(255)` primary key called `ID` and the ERD timestamp columns `createdAt` and `updatedAt`. Supporting audit/revision tables have their own columns and are described below.
 
 | Table | Other columns |
 | --- | --- |
@@ -40,14 +40,14 @@ Revision `0002` replaces the earlier schema with the five ERD tables. It checks 
 
 Revision `0003` adds the `Papers.authors` column used by the paper submission API. Revision `0004` backfills papers that have no authors with the uploader's account name and makes the column `NOT NULL`; the API also requires a non-empty value on create and rejects clearing it on update. Downgrading `0004` only relaxes the column again and does not undo the backfill.
 
-## Run schema tests
+## Run the PostgreSQL backend test suite
 
 ```sh
-docker compose -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
-docker compose -f compose.test.yaml down --volumes
+docker compose -p cmt-cleanup-test -f compose.test.yaml up --build --abort-on-container-exit --exit-code-from tests
+docker compose -p cmt-cleanup-test -f compose.test.yaml down --volumes
 ```
 
-The tests use a disposable PostgreSQL database. They verify the table and column names, foreign keys, model consistency, and that migration stops when an earlier table contains data.
+The `tests` service runs the complete backend suite with `pytest -q` against the disposable PostgreSQL 17 database provided by `db-test`. `TEST_DATABASE_URL` enables the PostgreSQL integration tests as well as the regular backend tests, including migration checks for schema names, foreign keys, model consistency, and data-preserving migration failures. The baseline result was 221 passed and 0 skipped. The database is mounted as `tmpfs`, and this Compose file defines no persistent volumes; the dedicated project name also keeps test resources separate from the regular development project. This command does not run frontend tests; see [development test instructions](development.md#run-tests).
 
 ## US-09 private decisions and audit history
 

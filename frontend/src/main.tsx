@@ -4,9 +4,7 @@ import App from './App';
 import { initAuth } from './auth';
 import './styles.css';
 
-// Activate Keycloak before React so the app 
-// already knows whether the user is logged 
-// in on first render
+// Initialize Keycloak before rendering so the first render sees the restored session.
 initAuth().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>

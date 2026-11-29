@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../../api';
 import { keycloak } from '../../auth';
 
-// Temporary test component: asks the backend who the logged-in user is.
+// Show the username returned by the authenticated backend identity endpoint.
 export default function WhoAmI() {
   const [text, setText] = useState('');
 

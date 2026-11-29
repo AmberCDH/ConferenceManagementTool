@@ -2,7 +2,7 @@
 
 Login and registration are handled by [Keycloak](https://www.keycloak.org/), which runs as a service in `compose.yaml`. The application never sees or stores passwords.
 
-**Current status:** users can register, log in and log out. `GET /api/me`, the paper routes and both conference routes require a login. Conference creation also requires the `chair` realm role; per-conference access checks are **not implemented yet** (see [Open decisions](#open-decisions)).
+**Current status:** users can register, log in and log out. `GET /api/me` and every paper and conference endpoint require a login. Conference creation and deadline changes, submission lists, and decision recording require the `chair` realm role and enforce conference ownership where applicable. Paper fetch and update are author-only. Reviewer assignment/access and decision release to authors are not implemented.
 
 ## How it works
 
@@ -10,7 +10,7 @@ Login and registration are handled by [Keycloak](https://www.keycloak.org/), whi
 2. The user registers or signs in on the Keycloak page.
 3. Keycloak redirects back to the frontend with a one-time code. `keycloak-js` exchanges it for an **access token**, using PKCE.
 4. The frontend sends the token with API requests: `Authorization: Bearer <token>` (`apiFetch` in `frontend/src/api.ts`).
-5. Flask checks the token's signature, issuer and expiry using Keycloak's public keys (`@login_required` in `backend/app/auth.py`).
+5. Flask checks the token's signature, issuer, expiry, and authorized client (`azp`) using Keycloak's public keys (`@login_required` in `backend/app/auth.py`). It does not validate the token audience (`aud`).
 
 The backend never reads Keycloak's database. It only downloads Keycloak's public keys over HTTP, and everything else it needs (user id, username, email) is inside the token.
 
@@ -32,10 +32,24 @@ Keycloak stores its data in a separate database (`keycloak`), so it does not int
 ### New clone
 
 ```sh
-cp .env.example .env
+if [ ! -f .env ]; then
+  cp .env.example .env
+fi
 docker compose up --build -d
 docker compose exec backend alembic upgrade head
 ```
+
+On Windows PowerShell, use the guarded setup below instead; it leaves an existing `.env` untouched:
+
+```powershell
+if (-not (Test-Path -LiteralPath .env -PathType Leaf)) {
+  Copy-Item .env.example .env
+}
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
+```
+
+Keep `.env` local and do not commit it.
 
 On the first start, PostgreSQL creates the `keycloak` database (`infra/postgres/init/`) and Keycloak imports the `cmt` realm. Keycloak needs a short while to start; check with `docker compose logs -f keycloak`.
 
@@ -57,14 +71,14 @@ docker compose up --build -d
 1. Open <http://localhost:5173>.
 2. Click **Register** and create an account. **Use a fake email and a throwaway password.**
 3. You are returned to the app, logged in. The footer shows "Backend recognises you as <username>".
-4. Check that protection works: `curl -i http://localhost:5173/api/me` must return `401`.
+4. Check that protection works: `curl.exe -i http://localhost:5173/api/me` must return `401` (use `curl.exe` rather than PowerShell's `curl` alias).
 5. Conference creation requires the `chair` realm role, which new accounts do not get automatically. In the admin console open **Users**, select your account, then **Role mapping → Assign role → chair**. Without it the Conferences page shows the list but not the creation form, and `POST /api/conferences` returns `403`.
 
 Every developer runs their own Keycloak, so accounts are not shared between machines.
 
 ### Keycloak admin console
 
-<http://localhost:8080/admin>, log in with user `admin` and the password `KC_ADMIN_PASSWORD` from `.env` (default `admin`). Application users live in the **cmt** realm; the **master** realm is only for administering Keycloak. Do not create application users in `master`.
+<http://localhost:8080/admin>, log in with user `admin` and the password configured by `KC_ADMIN_PASSWORD` in your local `.env`. The bootstrap credentials are used only when Keycloak first initializes its database. Application users live in the **cmt** realm; the **master** realm is only for administering Keycloak. Do not create application users in `master`.
 
 ## Using authentication in code
 
@@ -86,7 +100,7 @@ def example():
 
 - Use `sub` as the identifier for your own database records. Usernames and emails can change; `sub` does not.
 - A missing, expired or invalid token returns `401` with `{"error": "Unauthorized"}`. The reason is logged ("Token rejected: ...") without the token itself.
-- `@login_required` only proves *who* the user is. Checks such as "is this user a chair of this conference?" must still be written in the backend.
+- `@login_required` only proves *who* the user is. The backend must enforce authorization too; current chair operations check both the `chair` role and conference ownership.
 - Tests that call protected routes must pass `KEYCLOAK_ISSUER`, `KEYCLOAK_JWKS_URL` and `KEYCLOAK_CLIENT_ID` in `test_config`, and should mock the key lookup.
 
 ### Frontend: call the API with the token
@@ -105,7 +119,7 @@ Hiding a button in the frontend is not a security measure. The backend must enfo
 
 | Setting | Where | Default | Meaning |
 | --- | --- | --- | --- |
-| `KC_ADMIN_PASSWORD` | `.env` | `admin` | First admin password. Only used when Keycloak first initializes its database. |
+| `KC_ADMIN_PASSWORD` | `.env` | Set in the local environment template | First admin password. Only used when Keycloak first initializes its database. |
 | `KEYCLOAK_ISSUER` | environment, read in `config.py` | `http://localhost:8080/realms/cmt` | The address *browsers* use. Must equal the `iss` claim in tokens. |
 | `KEYCLOAK_JWKS_URL` | environment, read in `config.py` | `http://keycloak:8080/realms/cmt/protocol/openid-connect/certs` | The address the *backend container* uses to fetch Keycloak's public keys. |
 | `KEYCLOAK_CLIENT_ID` | environment, read in `config.py` | `frontend` | Client ID used by the frontend. |
@@ -113,6 +127,8 @@ Hiding a button in the frontend is not a security measure. The backend must enfo
 | Keycloak URL, realm, client id | `frontend/src/auth.ts` | `http://localhost:8080`, `cmt`, `frontend` | Frontend connection settings. |
 
 There are two Keycloak addresses because `localhost` inside the backend container means the backend itself, not Keycloak. `KC_HOSTNAME: http://localhost:8080` in `compose.yaml` makes Keycloak always put the browser address in tokens.
+
+The backend supports overriding `KEYCLOAK_ISSUER`, `KEYCLOAK_JWKS_URL`, `KEYCLOAK_CLIENT_ID`, and `KEYCLOAK_ALLOWED_CLIENTS`, but `compose.yaml` does not pass those variables from `.env` into the backend container. In the documented Compose setup, the backend therefore uses its application defaults. Changing those values in `.env` alone does not override them.
 
 ### Changed frontend port
 
@@ -171,11 +187,11 @@ Do not use `docker compose down -v` unless you want to delete **all** data, incl
 - The backend checks signature, issuer, expiry and the issuing client (`azp`). It does not check the token audience (`aud`).
 - Tokens are valid until they expire (minutes) even if the user is deleted or logged out elsewhere.
 - Tokens are kept in memory only, so a page reload triggers a quick redirect to Keycloak and back to restore the session.
-- The application stores the token's `sub`, first name, last name and email in `Users` on that user's first paper submission (`UserRepository.ensure`). Names and emails are captured from the token at that moment and are not refreshed afterwards, and there is still no account-management API.
+- The application creates a `Users` profile on a user's first paper submission or, for a chair, first conference creation. Paper submission can fall back to the username or subject when name/email claims are missing; conference creation requires first name, last name, and email and returns `422` if they are missing. Names and emails are captured at profile creation and are not refreshed afterwards; there is no account-management API.
 
 A production deployment needs at least: Keycloak in production mode (`start`) with HTTPS and a real hostname, strong credentials from a secret store, a dedicated database role, exact redirect URIs (no wildcards), email verification with a mail server, and an audience check.
 
 ## Open decisions
 
-- **Roles.** `docs/development.md` says Keycloak owns roles and permissions. In this application, one person can be an author at one conference and a reviewer or chair at another. Keycloak realm roles apply to the user globally and cannot express this. The alternative is that Keycloak provides identity only, and conference roles are stored in the application database, keyed by `sub`. Decide before building the conference workflows.
+- **Role scope.** The current `chair` realm role is global, while the implemented chair routes also check conference ownership. Reviewer assignment and conference-scoped reviewer permissions are not implemented. If future roles must differ by conference, decide whether to keep global Keycloak roles or store conference memberships in the application database keyed by `sub`.
 - **Realm drift.** Agree who maintains `cmt-realm.json`.
