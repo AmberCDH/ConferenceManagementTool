@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from jwt import PyJWKClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import auth, create_app
@@ -19,19 +19,27 @@ CHAIR = {
     "given_name": "Test",
     "family_name": "Chair",
     "email": "chair@example.test",
+    "azp": CLIENT_ID,
+}
+OTHER_CHAIR = {**CHAIR, "sub": "chair-3", "email": "chair3@example.test"}
+NEWCOMER = {
+    **CHAIR, "sub": "newcomer-1", "given_name": "New", "family_name": "Comer",
+    "email": "newcomer@example.test",
+}
+TOKEN_ONLY_CHAIR = {
+    **CHAIR, "sub": "chair-9", "email": "chair9@example.test",
     "realm_access": {"roles": ["chair"]},
-    "azp": CLIENT_ID,
 }
-AUTHOR = {
-    "sub": "author-1",
-    "realm_access": {"roles": ["author"]},
-    "azp": CLIENT_ID,
-}
+AUTHOR = {"sub": "author-1", "azp": CLIENT_ID}
 CLAIMS = {
     "chair-token": CHAIR,
+    "other-chair-token": OTHER_CHAIR,
+    "newcomer-token": NEWCOMER,
+    "token-only-chair-token": TOKEN_ONLY_CHAIR,
     "author-token": AUTHOR,
     "incomplete-chair-token": {**CHAIR, "sub": "chair-2", "email": None},
 }
+CHAIR_ROLE_ID = "role-chair"
 
 
 @pytest.fixture
@@ -58,9 +66,9 @@ def app(monkeypatch):
     Base.metadata.create_all(engine)
     with Session(engine) as session, session.begin():
         session.add_all([
-            Role(id="chair", role="chair"),
-            Role(id="author", role="author"),
-            Role(id="reviewer", role="reviewer"),
+            Role(id=CHAIR_ROLE_ID, role="chair"),
+            Role(id="role-author", role="author"),
+            Role(id="role-reviewer", role="reviewer"),
         ])
     yield application
     engine.dispose()
@@ -70,6 +78,11 @@ def _client(app, token: str):
     client = app.test_client()
     client.environ_base["HTTP_AUTHORIZATION"] = f"Bearer {token}"
     return client
+
+
+def _role_ids(app, user_id: str) -> list[str]:
+    with Session(app.extensions["db_engine"]) as session:
+        return session.scalars(select(UserRole.role_id).where(UserRole.user_id == user_id)).all()
 
 
 @pytest.fixture
@@ -111,9 +124,13 @@ def test_conference_uses_verified_chair_and_is_discoverable_by_author(app, chair
         assert chair.email == CHAIR["email"]
         assert session.get(User, AUTHOR["sub"]) is None
 
+    # The owner, now a chair in the database, gets the owner-only fields.
+    assert chair_client.get(ENDPOINT).json == {"conferences": [created], "canCreate": True}
+
+    # Anyone else sees the public summary only. Every logged-in user may create a conference.
     summary = {field: created[field] for field in ("id", "name", "description", "submissionDeadline")}
     assert _client(app, "author-token").get(ENDPOINT).json == {
-        "conferences": [summary], "canCreate": False,
+        "conferences": [summary], "canCreate": True,
     }
 
 
@@ -127,11 +144,18 @@ def test_anonymous_requests_are_rejected(app, details):
         assert session.scalar(select(User)) is None
 
 
-def test_verified_non_chair_cannot_create(app, details):
-    author = _client(app, "author-token")
-    response = author.post(ENDPOINT, json={**details, "role": "chair"})
-    assert response.status_code == 403
-    assert author.get(ENDPOINT).json["conferences"] == []
+def test_any_verified_user_can_create_and_becomes_chair(app, details):
+    newcomer = _client(app, "newcomer-token")
+    assert _role_ids(app, NEWCOMER["sub"]) == []
+
+    # A "role" field in the request body must not grant anything.
+    response = newcomer.post(ENDPOINT, json={**details, "role": "reviewer"})
+
+    assert response.status_code == 201
+    assert _role_ids(app, NEWCOMER["sub"]) == [CHAIR_ROLE_ID]
+    listed = newcomer.get(ENDPOINT).json["conferences"]
+    assert [conference["id"] for conference in listed] == [response.json["conference"]["id"]]
+    assert listed[0]["canViewSubmissions"] is True
 
 
 @pytest.mark.parametrize(
@@ -159,6 +183,7 @@ def test_invalid_fields_leave_database_untouched(app, chair_client, details, fie
     with Session(app.extensions["db_engine"]) as session:
         assert session.scalar(select(Conference)) is None
         assert session.scalar(select(User)) is None
+    assert _role_ids(app, CHAIR["sub"]) == []
 
 
 @pytest.mark.parametrize("difference", [timedelta(0), -timedelta(hours=1)])
@@ -197,14 +222,92 @@ def test_incomplete_chair_profile_does_not_create_conference(app, details):
 
     assert chair.post(ENDPOINT, json=details).status_code == 422
     assert chair.get(ENDPOINT).json["conferences"] == []
+    assert _role_ids(app, "chair-2") == []
 
 
 def test_creating_conference_assigns_chair_role_in_db(app, chair_client, details):
     assert chair_client.post(ENDPOINT, json=details).status_code == 201
     assert chair_client.post(ENDPOINT, json={**details, "name": "Second Conference"}).status_code == 201
 
+    # The id of the "chair" role, granted exactly once however many conferences exist.
+    assert _role_ids(app, CHAIR["sub"]) == [CHAIR_ROLE_ID]
+
+
+def test_chair_sees_own_conferences_and_everyone_else_sees_all(app, chair_client, details):
+    other = _client(app, "other-chair-token")
+    mine = chair_client.post(ENDPOINT, json={**details, "name": "Mine"}).json["conference"]
+    theirs = other.post(ENDPOINT, json={**details, "name": "Theirs"}).json["conference"]
+
+    # Normal view: a chair sees only conferences they own, with the owner-only fields.
+    own = chair_client.get(ENDPOINT).json["conferences"]
+    assert [conference["id"] for conference in own] == [mine["id"]]
+    assert own[0]["canViewSubmissions"] is True
+
+    # Submission view: every conference, without owner-only fields, and nothing to create.
+    response = chair_client.get(f"{ENDPOINT}?view=submission")
+    assert response.json["canCreate"] is False
+    assert {conference["id"] for conference in response.json["conferences"]} == {mine["id"], theirs["id"]}
+    assert all("canViewSubmissions" not in conference for conference in response.json["conferences"])
+
+    # A user who owns nothing sees every conference, again without owner-only fields.
+    everything = _client(app, "author-token").get(ENDPOINT).json["conferences"]
+    assert {conference["id"] for conference in everything} == {mine["id"], theirs["id"]}
+    assert all("canViewSubmissions" not in conference for conference in everything)
+
+
+def test_chair_role_in_token_alone_is_ignored(app, chair_client, details):
+    chair_client.post(ENDPOINT, json=details)
+
+    listing = _client(app, "token-only-chair-token").get(ENDPOINT).json
+
+    assert len(listing["conferences"]) == 1  # not filtered like a real chair's list
+    assert "canViewSubmissions" not in listing["conferences"][0]
+    assert _role_ids(app, TOKEN_ONLY_CHAIR["sub"]) == []
+
+
+def test_chair_routes_require_chair_role_and_ownership(app, chair_client, details):
+    conference_id = chair_client.post(ENDPOINT, json=details).json["conference"]["id"]
+    # A second chair: has the role (by creating a conference) but does not own this one.
+    _client(app, "other-chair-token").post(ENDPOINT, json={**details, "name": "Theirs"})
+    new_review_deadline = (datetime.now(UTC) + timedelta(days=5)).isoformat()
+    deadlines = f"{ENDPOINT}/{conference_id}/deadlines"
+    submissions = f"{ENDPOINT}/{conference_id}/submissions"
+
+    for token in ("other-chair-token", "token-only-chair-token", "author-token"):
+        client = _client(app, token)
+        assert client.patch(deadlines, json={"reviewDeadline": new_review_deadline}).status_code == 403
+        assert client.get(submissions).status_code == 403
+
+    assert chair_client.get(submissions).status_code == 200
+    assert chair_client.patch(deadlines, json={"reviewDeadline": new_review_deadline}).status_code == 200
+
+
+def test_missing_chair_role_row_fails_cleanly(app, chair_client, details):
+    with Session(app.extensions["db_engine"]) as session, session.begin():
+        session.execute(delete(Role).where(Role.role == "chair"))
+
+    response = chair_client.post(ENDPOINT, json=details)
+
+    assert response.status_code == 503
     with Session(app.extensions["db_engine"]) as session:
-        roles = session.scalars(
-            select(UserRole.role_id).where(UserRole.user_id == CHAIR["sub"])
-        ).all()
-    assert roles == ["chair"]
+        assert session.scalar(select(Conference)) is None
+        assert session.scalar(select(User)) is None
+
+
+def test_conference_is_not_saved_if_granting_the_role_fails(app, chair_client, details, monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("role assignment failed")
+
+    monkeypatch.setattr("app.routes.conferences.role_service.assign_role", fail)
+
+    try:
+        response = chair_client.post(ENDPOINT, json=details)
+    except RuntimeError:
+        pass 
+    else:
+        assert response.status_code >= 500
+
+    with Session(app.extensions["db_engine"]) as session:
+        assert session.scalar(select(Conference)) is None
+        assert session.scalar(select(User)) is None
+    assert _role_ids(app, CHAIR["sub"]) == []
