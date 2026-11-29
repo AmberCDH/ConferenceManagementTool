@@ -194,5 +194,4 @@ A production deployment needs at least: Keycloak in production mode (`start`) wi
 
 ## Open decisions
 
-- **Role scope.** Keycloak provides global realm roles (such as `chair`), while dynamic application roles (`chair`, `author`, `reviewer`) and resource-ownership checks are stored in PostgreSQL (`Roles`, `UsersRoles`) and enforced by `RoleService` in `backend/app/auth/rbac.py`. See [role-management.md](role-management.md) for details. Reviewer assignment endpoints are still pending.
 - **Realm drift.** Agree who maintains `cmt-realm.json`.
