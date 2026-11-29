@@ -60,6 +60,7 @@ frontend/
 backend/
   app/
     __init__.py          Flask application factory
+    auth/                Keycloak JWT verification and PostgreSQL-backed RBAC
     config.py            Environment-based settings
     db.py                SQLAlchemy engine and shared model base
     routes/              API routes grouped by feature
@@ -78,6 +79,7 @@ docs/
   development.md         How to extend and maintain the project
   database.md            Tables, relationships and PostgreSQL test suite
   papers.md              Paper and metadata API
+  role-management.md     RBAC architecture, decorators, and policies
 compose.yaml             Local frontend, backend and database services
 compose.test.yaml        Full backend tests with disposable PostgreSQL
 .env.example             Example local settings
@@ -100,7 +102,7 @@ docker compose exec backend alembic check
 
 The frontend build includes TypeScript checking. `npm test` runs Vitest/jsdom tests and Node tests. The regular backend `pytest -q` run uses temporary SQLite databases and skips PostgreSQL integration tests when `TEST_DATABASE_URL` is unset. The PostgreSQL Compose service sets `TEST_DATABASE_URL` and runs the unfiltered `pytest -q` command, so it runs the complete backend suite, including PostgreSQL integration tests. Its database uses a temporary filesystem (`tmpfs`), and the dedicated Compose project name keeps its resources separate from the development project; it defines no persistent volumes. The test service's baseline is 221 passed, 0 skipped; the regular backend baseline is 217 passed, 4 skipped. Frontend baselines are 15 Vitest tests and 16 Node tests passed.
 
-The migrations create the five Task 2.1 application tables and add submission, deadline-audit, and private-decision/revision support. See the [database documentation](docs/database.md) for the schema and migration details.
+The migrations create the five Task 2.1 application tables and add submission, deadline-audit, private-decision/revision, and RBAC (`Roles`, `UsersRoles`) support. See the [database documentation](docs/database.md) and [role management guide](docs/role-management.md) for schema, migration, and authorization details.
 
 ### API overview
 
