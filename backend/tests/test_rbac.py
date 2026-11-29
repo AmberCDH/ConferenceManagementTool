@@ -7,17 +7,17 @@ from sqlalchemy.orm import Session
 
 from app import create_app
 from app.auth.rbac import (
+    ROLE_AUTHOR,
+    ROLE_CHAIR,
+    ROLE_REVIEWER,
+    assign_role,
     can_access_conference,
     can_access_review,
     can_access_submission,
     require_author,
     require_chair,
     require_reviewer,
-    ROLE_AUTHOR, 
-    ROLE_CHAIR, 
-    ROLE_REVIEWER, 
-    assign_role, 
-    user_has_role
+    user_has_role,
 )
 from app.db import Base, get_engine
 from app.models.schema import Conference, Feedback, Paper, Role, Submission, User, UserRole
@@ -144,6 +144,7 @@ def test_reviewer_access(app):
         assert can_access_review(session, "u-reviewer", "conf-2", "paper-1") is False
         # Wrong user
         assert can_access_review(session, "u-author", "conf-1", "paper-1") is False
+
 
 # --- Assign_role() Tests ---
 

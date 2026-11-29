@@ -1,7 +1,7 @@
 """Role-based and resource-ownership authorization policies and Flask decorators."""
 
-from functools import wraps
 import uuid
+from functools import wraps
 
 from flask import g
 from sqlalchemy import select

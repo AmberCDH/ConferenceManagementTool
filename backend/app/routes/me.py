@@ -1,6 +1,6 @@
 from flask import Blueprint, g
 
-from app.auth.auth import login_required
+from app.auth import login_required
 
 bp = Blueprint("me", __name__, url_prefix="/api")
 
