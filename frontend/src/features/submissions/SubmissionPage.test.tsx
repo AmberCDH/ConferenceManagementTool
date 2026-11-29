@@ -172,7 +172,7 @@ describe('SubmissionPage security', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    const { container } = render(<SubmissionPage />);
+    const { container } = render(<SubmissionPage conferenceId="conference-1" />);
     startSubmission(container);
     await screen.findByRole('heading', { name: /review extracted information/i });
 
