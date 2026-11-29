@@ -13,8 +13,9 @@ from app.db import get_engine
 from app.errors import (
     Conflict, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
 )
-from app.models import Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Paper, Submission, User
-from app.models.schema import Role
+from app.models import (
+    Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Paper, Role, Submission, User,
+)
 
 bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
 MAX_DEADLINE_REQUEST_BYTES = 4 * 1024
@@ -68,6 +69,7 @@ def create_conference():
     claims = g.claims
     chair_id = claims["sub"]
     with Session(get_engine()) as session, session.begin():
+        # assign_role() expects the role's id, not its name, so look the id up first.
         chair_role_id = session.scalar(select(Role.id).where(Role.role == ROLE_CHAIR))
         if chair_role_id is None:
             current_app.logger.error("The %r role is missing from the Roles table.", ROLE_CHAIR)
