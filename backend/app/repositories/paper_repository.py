@@ -49,8 +49,8 @@ class PaperRepository:
         changes: dict[str, str | None],
         updated_at: datetime,
     ) -> Paper | None:
-        # Write only the supplied fields: merging a detached Paper would copy values
-        # read earlier and could restore fields another edit has since changed.
+        # Write only supplied fields: merging a stale detached Paper could overwrite
+        # values written by a concurrent edit.
         with Session(get_engine(), expire_on_commit=False) as session, session.begin():
             result = session.execute(
                 update(Paper)
@@ -80,7 +80,7 @@ class PaperRepository:
 
 
 def _submission_time(session: Session, conference_id: str, author_id: str) -> datetime:
-    # Serialize submissions for the conference so concurrent requests cannot exceed the limit.
+    # Lock the conference row to serialize the daily-limit check across concurrent submissions.
     conference = session.get(Conference, conference_id, with_for_update=True)
     if conference is None or conference.user_id is None:
         raise NotFound("Conference not available for submissions.")

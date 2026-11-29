@@ -1,4 +1,5 @@
 """US-09 / UR-07 / FR-D01: chair decisions remain private; SR-10 audit."""
+
 from datetime import UTC, datetime
 from io import BytesIO
 

@@ -20,6 +20,8 @@ The facade delegates to focused modules: `pdf_upload.py` validates the client fi
 
 Every paper endpoint requires a Keycloak access token: `Authorization: Bearer <token>`. The token's `sub` is the authenticated author; a `userId` form field is ignored and a `userId` JSON field is rejected. A stored paper can be fetched or edited only by its author; another authenticated user receives `403 forbidden`. Assigned-reviewer access is not implemented yet.
 
+The endpoints return `401` when the token is missing or invalid. Upload, extraction, and submission return `201`, `200`, and `201` respectively when successful; fetch and metadata update return `200`. Invalid input returns `400`, an oversized request may return `413`, a different authenticated author gets `403`, a missing paper gets `404`, submission/deadline limits return `409`, database constraint errors return `422`, and database or AI timeout errors can return `503`. Errors are JSON objects with an `error` field; some conference/chair routes also include `fields` or `referenceId`.
+
 ## Workflow
 
 1. Upload the PDF with `POST /api/papers/pdf`, multipart field `pdf`.
@@ -48,7 +50,7 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
 }' http://localhost:5173/api/papers
 ```
 
-The uploader, extractor and author are the token's `sub`; a payload that includes `userId` is rejected as an unknown field. The first successful submission links that `sub` to a `Users` row built from the token's `given_name`, `family_name` and `email` claims (falling back to `preferred_username` and then the subject), so no separate account call is needed. The uploader of a PDF and the author of the stored paper must match the same subject. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram. It is stored but not returned to authors: the outcome stays hidden until an authorized release, and no reviewer route exists yet.
+The uploader, extractor and author are the token's `sub`; a payload that includes `userId` is rejected as an unknown field. The first successful submission links that `sub` to a `Users` row built from the token's `given_name`, `family_name` and `email` claims (falling back to `preferred_username` and then the subject), so no separate account call is needed. The uploader of a PDF and the author of the stored paper must match the same subject. `desicion` is assigned by the server (`pending`) and is not accepted from clients; the spelling follows the database and the class diagram. It is stored but not returned to authors. A chair can record a private decision through the conference decision endpoint, but no author release or reviewer route exists yet.
 
 Linked submissions to an unknown conference or a conference without a chair return 404. The deadline and the three-submission limit per author and conference per UTC day return 409 when reached. Legacy API callers that omit `conferenceId` can still create an unlinked paper.
 
@@ -73,7 +75,7 @@ A submitted paper is returned as:
 
 `PATCH /api/papers/{id}` accepts any subset of `title`, `abstract`, `summary`, `conclusion` and `authors`. `authors` cannot be cleared: `null`, an empty string or a whitespace-only value returns `400 authors is required`. `userId`, `pdf`, `conferenceId` and `desicion` cannot be changed through the paper metadata endpoint. Chairs record private outcomes on the linked submission.
 
-## Decision states
+## Legacy paper decision field
 
 `Papers.desicion` follows a three-state model enforced by `PaperService`:
 
@@ -83,7 +85,7 @@ A submitted paper is returned as:
 | `accepted` | none, terminal |
 | `rejected` | none, terminal |
 
-New papers start as `pending`. `PaperService.decide()` is the only writer of the column; it applies the transition table, treats a repeated state as a no-op and returns `None` for an unknown paper. No route exposes it yet: the reviewer role, its assignment check and the decision value set arrive with Keycloak.
+New papers start as `pending`. `PaperService.decide()` is the only writer of this legacy paper-level column; it applies the transition table, treats a repeated state as a no-op and returns `None` for an unknown paper. It is not exposed by an HTTP route. The implemented chair decision endpoint records outcomes on `Submission` and keeps them private; reviewer assignment/access and author decision release are not implemented.
 
 ## Validation and storage
 
@@ -137,7 +139,7 @@ docker compose logs -f ollama
 
 ### Fallback and timeout behavior
 
-- **Unconfigured (`OLLAMA_BASE_URL` or `OLLAMA_MODEL` empty):** Uses deterministic PDF metadata and heading heuristics only.
+- **Unconfigured (`OLLAMA_BASE_URL` or `OLLAMA_MODEL` empty):** Uses deterministic PDF metadata and heading heuristics only. When using the backend outside Compose, leave either setting empty to disable AI extraction. In the Compose configuration, unset or empty `.env` values are replaced with the configured Ollama defaults, so an empty `.env` value alone does not disable AI extraction.
 - **Partial AI output or unsafe field:** Each field returned by Ollama is cleaned and screened for scripts, URLs, and SQL/prompt injection. If the LLM omits a field (`null`) or a field fails screening, that field falls back to the heuristic value extracted from the PDF.
 - **Ollama unreachable or model still downloading:** Logs a warning and falls back cleanly to the PDF heuristic metadata (`200 OK`) so paper submission remains usable while the model downloads or during an AI outage.
 - **Timeout (`OLLAMA_TIMEOUT` exceeded):** Returns `503 Service Unavailable` with `{"error": "AI metadata extraction timed out"}`.

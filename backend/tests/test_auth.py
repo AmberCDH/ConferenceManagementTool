@@ -1,7 +1,7 @@
 """Tests for Keycloak token validation (backend/app/auth.py and /api/me).
 
-The tests sign tokens with a throw-away RSA key and serve the matching 
-public key in place of Keycloak's JWKS endpoint, so the real signature, 
+The tests sign tokens with a throw-away RSA key and serve the matching
+public key in place of Keycloak's JWKS endpoint, so the real signature,
 issuer, expiry and key-lookup code runs unchanged.
 """
 

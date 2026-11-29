@@ -17,12 +17,6 @@ _SECTION_END = r"\b(?:keywords?|introduction)\b"
 _CONCLUSION_END = r"\b(?:references|bibliography|acknowledg(?:e)?ments?|appendix)\b"
 
 
-def read_metadata(path: Path) -> PaperMetadata:
-    """Read a stored PDF and return bounded metadata or raise ValidationError."""
-    metadata, _ = read_metadata_and_text(path)
-    return metadata
-
-
 def read_metadata_and_text(path: Path) -> tuple[PaperMetadata, str]:
     """Read a stored PDF and return (bounded metadata, bounded raw text)."""
     try:

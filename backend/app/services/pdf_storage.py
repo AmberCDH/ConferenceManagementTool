@@ -25,6 +25,7 @@ class PdfStorage:
         try:
             self._write(owner_temporary, uploader.encode())
             self._write(temporary, data)
+            # Each replacement is atomic; publishing the marker and PDF is not one transaction.
             os.replace(owner_temporary, owner_file)
             os.replace(temporary, self.directory / reference)
         except OSError:

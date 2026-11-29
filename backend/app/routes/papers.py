@@ -1,4 +1,4 @@
-"""paperRoutes from the class diagram, exposed as a Flask blueprint."""
+"""Authenticated paper API routes exposed as a Flask blueprint."""
 
 from pathlib import Path
 
@@ -38,28 +38,28 @@ def _controller() -> PaperController:
 @bp.post("/pdf")
 @login_required
 def upload_pdf():
-    # The uploader is the authenticated subject, never a multipart form field.
+    # Bind the upload to the authenticated subject, not a client-supplied identity.
     return _controller().upload_pdf(request.files.get("pdf"), g.claims["sub"])
 
 
 @bp.post("/extract-metadata")
 @login_required
 def extract_metadata():
-    # TODO(auth): allow assigned reviewers to extract metadata for their papers.
+    # TODO(auth): resolve assigned submissions before allowing reviewer extraction.
     return _controller().extract_metadata(request.get_json(silent=True), g.claims["sub"])
 
 
 @bp.post("")
 @login_required
 def submit_paper():
-    # The author is the authenticated subject, never a JSON field.
+    # Derive the author from the verified claims, not the request body.
     return _controller().submit_paper(request.get_json(silent=True), g.claims)
 
 
 @bp.get("/<paper_id>")
 @login_required
 def get_paper(paper_id: str):
-    # TODO(auth): allow assigned reviewers as well as the author.
+    # TODO(auth): allow assigned reviewers after enforcing assignment server-side.
     return _controller().get_paper(paper_id, g.claims["sub"])
 
 
