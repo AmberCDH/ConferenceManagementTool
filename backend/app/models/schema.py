@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import uuid4
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -18,6 +18,29 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime)
     updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime)
+
+
+class Role(Base):
+    __tablename__ = "Roles"
+
+    id: Mapped[str] = mapped_column("ID", String(50), primary_key=True)
+    role: Mapped[str] = mapped_column(String(50), unique=True)
+
+
+class UserRole(Base):
+    __tablename__ = "UsersRoles"
+    __table_args__ = (
+        UniqueConstraint("userId", "roleId", name="uq_users_roles_user_role"),
+        Index("ix_users_roles_userId", "userId"),
+    )
+
+    id: Mapped[str] = mapped_column("ID", String(255), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        "userId", String(255), ForeignKey("Users.ID", ondelete="CASCADE")
+    )
+    role_id: Mapped[str] = mapped_column(
+        "roleId", String(50), ForeignKey("Roles.ID", ondelete="CASCADE")
+    )
 
 
 class Paper(Base):
@@ -89,8 +112,8 @@ class Feedback(Base):
     id: Mapped[str] = mapped_column("ID", String(255), primary_key=True)
     user_id: Mapped[str] = mapped_column("userId", String(255), ForeignKey("Users.ID"))
     paper_id: Mapped[str] = mapped_column("paperId", String(255), ForeignKey("Papers.ID"))
-    score: Mapped[int]
-    commentary: Mapped[str] = mapped_column(String(255))
+    score: Mapped[int | None]
+    commentary: Mapped[str | None] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime)
     updated_at: Mapped[datetime] = mapped_column("updatedAt", DateTime)
 

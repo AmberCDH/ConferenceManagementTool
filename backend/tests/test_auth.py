@@ -1,4 +1,4 @@
-"""Tests for Keycloak token validation (backend/app/auth.py and /api/me).
+"""Tests for Keycloak token validation (backend/app/auth/auth.py and /api/me).
 
 The tests sign tokens with a throw-away RSA key and serve the matching
 public key in place of Keycloak's JWKS endpoint, so the real signature,
@@ -18,8 +18,8 @@ from jwt import PyJWKClient
 from jwt.algorithms import RSAAlgorithm
 from jwt.exceptions import PyJWKClientConnectionError
 
-from app import auth
-from app.auth import login_required
+from app.auth import auth
+from app.auth.auth import login_required
 from app.config import settings
 from app.errors import ErrorHandler
 from app.routes.me import bp as me_bp

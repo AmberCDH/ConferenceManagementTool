@@ -1,6 +1,6 @@
 # Application database
 
-The Task 2.1 ERD defines five core application tables. SQLAlchemy models are in [schema.py](../backend/app/models/schema.py). Migrations also create supporting submission, audit, and decision-revision tables, plus Alembic's version table. Keycloak uses its own database and does not add tables to the application schema.
+The Task 2.1 ERD defines five core application tables. SQLAlchemy models are in [schema.py](../backend/app/models/schema.py). Migrations also create supporting submission, audit, decision-revision, and RBAC (`Roles`, `UsersRoles`) tables, plus Alembic's version table. Keycloak uses its own database and does not add tables to the application schema.
 
 ## Tables
 
@@ -75,3 +75,12 @@ audit entries.
 
 Revision `0008_merge_deadlines_and_us09` joins the deadline and decision migrations
 so databases that already applied either branch can upgrade to the same head.
+
+## Role-based access control (RBAC)
+
+Revision `0009_rbac_schema` adds the `Roles` and `UsersRoles` tables (with a unique
+constraint on `(userId, roleId)` and an index on `userId`), seeds the three core roles
+(`chair`, `author`, `reviewer`), and makes `Feedback.score` and `Feedback.commentary`
+nullable so draft reviewer assignments can be created before feedback is submitted.
+See [role-management.md](role-management.md) for the authorization policies and decorators.
+

@@ -1,18 +1,21 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from flask import Blueprint, g, request
+from flask import Blueprint, current_app, g, request
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.auth import login_required
+from app.auth import login_required, role_service
+from app.auth.rbac import ROLE_CHAIR
 from app.db import get_engine
 from app.errors import (
-    Conflict, Forbidden, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
+    Conflict, NotFound, ServiceUnavailable, ValidationError, with_error_reference,
 )
-from app.models import Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Paper, Submission, User
+from app.models import (
+    Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Paper, Role, Submission, User,
+)
 
 bp = Blueprint("conferences", __name__, url_prefix="/api/conferences")
 MAX_DEADLINE_REQUEST_BYTES = 4 * 1024
@@ -22,33 +25,33 @@ MAX_DEADLINE_REQUEST_BYTES = 4 * 1024
 @login_required
 def list_conferences():
     for_submission = request.args.get("view") == "submission"
-    claims = g.get("claims")
-    chair_id = None
-    if not for_submission and _has_chair_role(claims):
-        chair_id = claims["sub"]
-
-    query = (
-        select(Conference)
-        .where(Conference.user_id.is_not(None))
-        .order_by(Conference.deadline, Conference.title, Conference.id)
-    )
-    if chair_id is not None:
-        query = query.where(Conference.user_id == chair_id)
+    user_id = g.claims["sub"]
 
     with Session(get_engine()) as session:
+        # The chair role lives in the database (Roles / UsersRoles), not in the Keycloak token.
+        is_chair = not for_submission and role_service.user_has_role(session, user_id, ROLE_CHAIR)
+        chair_id = user_id if is_chair else None
+
+        query = (
+            select(Conference)
+            .where(Conference.user_id.is_not(None))
+            .order_by(Conference.deadline, Conference.title, Conference.id)
+        )
+        if chair_id is not None:
+            query = query.where(Conference.user_id == chair_id)
+
         conferences = session.scalars(query)
         return {
             "conferences": [_conference_summary(conference, chair_id) for conference in conferences],
-            "canCreate": not for_submission and _can_create_conference(),
+            # Every logged-in user may create a conference; creating one makes them its chair.
+            "canCreate": not for_submission,
         }, 200, {"Cache-Control": "private, no-store"}
 
 
 @bp.post("")
 @login_required
 def create_conference():
-    if not _can_create_conference():
-        return {"error": "Only chairs can create a conference."}, 403
-
+    # Any logged-in user may create a conference; doing so makes them its chair.
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return {"error": "Provide the conference details as a JSON object."}, 400
@@ -66,6 +69,12 @@ def create_conference():
     claims = g.claims
     chair_id = claims["sub"]
     with Session(get_engine()) as session, session.begin():
+        # assign_role() expects the role's id, not its name, so look the id up first.
+        chair_role_id = session.scalar(select(Role.id).where(Role.role == ROLE_CHAIR))
+        if chair_role_id is None:
+            current_app.logger.error("The %r role is missing from the Roles table.", ROLE_CHAIR)
+            return {"error": "Could not create the conference. Please try again later."}, 503
+
         if not _ensure_chair_profile(session, claims, now):
             return {"error": "Complete your first name, last name and email before creating a conference."}, 422
 
@@ -80,6 +89,8 @@ def create_conference():
             updated_at=now,
         )
         session.add(conference)
+        # Same transaction: the conference and the chair role are saved together or not at all.
+        role_service.assign_role(session, chair_id, chair_role_id)
         result = _conference_summary(conference, chair_id)
 
     return {"conference": result}, 201
@@ -88,10 +99,9 @@ def create_conference():
 @bp.patch("/<conference_id>/deadlines")
 @with_error_reference
 @login_required
+@role_service.require_chair()
 def update_conference_deadlines(conference_id: str):
     claims = g.claims
-    if not _has_chair_role(claims):
-        raise Forbidden("Only chairs can update conference deadlines.")
 
     request_limit = request.max_content_length
     if request_limit is None or request_limit > MAX_DEADLINE_REQUEST_BYTES:
@@ -147,10 +157,9 @@ def _save_deadlines(session: Session, conference: Conference, chair_id: str, pay
 
 @bp.get("/<conference_id>/submissions")
 @login_required
+@role_service.require_chair()
 def list_conference_submissions(conference_id: str):
     claims = g.claims
-    if not _has_chair_role(claims):
-        return {"error": "Only chairs can view conference submissions."}, 403
 
     with Session(get_engine()) as session:
         rows = session.execute(
@@ -195,11 +204,10 @@ def list_conference_submissions(conference_id: str):
 @bp.put("/<conference_id>/submissions/<submission_id>/decision")
 @with_error_reference
 @login_required
+@role_service.require_chair()
 def record_decision(conference_id: str, submission_id: str):
     """US-09: only the owning chair may record an unreleased decision."""
     claims = g.claims
-    if not _has_chair_role(claims):
-        raise Forbidden("Only chairs can record decisions.")
     payload = request.get_json(silent=True)
     decision = payload.get("decision") if isinstance(payload, dict) else None
     if decision not in ("accepted", "rejected"):
@@ -273,18 +281,6 @@ def _record_reviewed_decision(
         paper_revision_id=revision.id,
     ))
     return revision
-
-
-def _can_create_conference() -> bool:
-    return _has_chair_role(g.get("claims"))
-
-
-def _has_chair_role(claims: object) -> bool:
-    if not isinstance(claims, dict):
-        return False
-    realm_access = claims.get("realm_access")
-    roles = realm_access.get("roles") if isinstance(realm_access, dict) else None
-    return isinstance(roles, list) and "chair" in roles
 
 
 def _ensure_chair_profile(session: Session, claims: dict, now: datetime) -> bool:

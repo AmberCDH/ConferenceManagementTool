@@ -10,7 +10,7 @@ Login and registration are handled by [Keycloak](https://www.keycloak.org/), whi
 2. The user registers or signs in on the Keycloak page.
 3. Keycloak redirects back to the frontend with a one-time code. `keycloak-js` exchanges it for an **access token**, using PKCE.
 4. The frontend sends the token with API requests: `Authorization: Bearer <token>` (`apiFetch` in `frontend/src/api.ts`).
-5. Flask checks the token's signature, issuer, expiry, and authorized client (`azp`) using Keycloak's public keys (`@login_required` in `backend/app/auth.py`). It does not validate the token audience (`aud`).
+5. Flask checks the token's signature, issuer, expiry, and authorized client (`azp`) using Keycloak's public keys (`@login_required` in `backend/app/auth/auth.py`). It does not validate the token audience (`aud`).
 
 The backend never reads Keycloak's database. It only downloads Keycloak's public keys over HTTP, and everything else it needs (user id, username, email) is inside the token.
 
@@ -21,7 +21,8 @@ The backend never reads Keycloak's database. It only downloads Keycloak's public
 | Keycloak's own database | database `keycloak` in the `db` service (separate from `cmt`) |
 | Frontend Keycloak setup | `frontend/src/auth.ts`, `frontend/src/main.tsx` |
 | Frontend API helper that adds the token | `frontend/src/api.ts` (`apiFetch`) |
-| Backend token check | `backend/app/auth.py` |
+| Backend token check | `backend/app/auth/auth.py` |
+| Backend RBAC & ownership policies | `backend/app/auth/rbac.py` (see [role-management.md](role-management.md)) |
 | Example protected route | `backend/app/routes/me.py` |
 | Settings | `backend/app/config.py` |
 
@@ -193,5 +194,4 @@ A production deployment needs at least: Keycloak in production mode (`start`) wi
 
 ## Open decisions
 
-- **Role scope.** The current `chair` realm role is global, while the implemented chair routes also check conference ownership. Reviewer assignment and conference-scoped reviewer permissions are not implemented. If future roles must differ by conference, decide whether to keep global Keycloak roles or store conference memberships in the application database keyed by `sub`.
 - **Realm drift.** Agree who maintains `cmt-realm.json`.

@@ -11,7 +11,16 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
 from app.models import (
-    Conference, ConferenceDeadlineAudit, DecisionAudit, DecisionPaperRevision, Feedback, Paper, Submission, User,
+    Conference,
+    ConferenceDeadlineAudit,
+    DecisionAudit,
+    DecisionPaperRevision,
+    Feedback,
+    Paper,
+    Role,
+    Submission,
+    User,
+    UserRole,
 )
 
 
@@ -127,6 +136,8 @@ def test_erd_table_and_column_names(schema_engine):
         "decision_audit": ["ID", "actor_id", "submission_id", "action", "created_at", "paper_revision_id"],
         "decision_paper_revision": ["ID", "paper_version", "pdf", "title", "authors", "abstract", "summary", "conclusion"],
         "Users": ["ID", "firstname", "lastname", "email", "createdAt", "updatedAt"],
+        "Roles": ["ID", "role"],
+        "UsersRoles": ["ID", "userId", "roleId"],
         "Conference": ["ID", "userId", "deadline", "website", "title", "description",
                        "createdAt", "updatedAt", "reviewDeadline"],
         "Submission": ["ID", "userId", "paperId", "createdAt", "updatedAt", "conferenceId", "status", "decisionReleasedAt", "decision_revision_id"],
@@ -150,6 +161,7 @@ def test_erd_table_and_column_names(schema_engine):
 
 def test_erd_foreign_keys(schema_engine):
     expected = {
+        "UsersRoles": {"userId": "Users", "roleId": "Roles"},
         "conference_deadline_audit": {"conference_id": "Conference", "actor_id": "Users"},
         "Conference": {"userId": "Users"},
         "Submission": {
@@ -174,8 +186,15 @@ def test_store_linked_erd_records(schema_engine):
     now = datetime(2026, 11, 11, 12)
     timestamps = {"createdAt": now, "updatedAt": now}
     with schema_engine.connect() as connection, connection.begin() as transaction:
+        # Verify seeded roles from 0009_rbac_schema exist
+        seeded_roles = set(connection.scalars(select(Role.role)).all())
+        assert seeded_roles == {"chair", "author", "reviewer"}
+
         connection.execute(insert(User), {
             "ID": "user-1", "firstname": "Test", "lastname": "User", "email": "test@example.test", **timestamps,
+        })
+        connection.execute(insert(UserRole), {
+            "ID": "ur-1", "userId": "user-1", "roleId": "chair",
         })
         connection.execute(insert(Paper), {
             "ID": "paper-1", "userId": "user-1", "pdf": "test.pdf", "title": "Test paper",
@@ -193,7 +212,16 @@ def test_store_linked_erd_records(schema_engine):
             "ID": "feedback-1", "userId": "user-1", "paperId": "paper-1", "score": 4,
             "commentary": "Test feedback", **timestamps,
         })
-        assert connection.execute(select(Paper.decision, Feedback.score).join(Feedback)).one() == ("accepted", 4)
+        # Verify nullable draft feedback (reviewer assignment before review submission)
+        connection.execute(insert(Feedback), {
+            "ID": "feedback-2", "userId": "user-1", "paperId": "paper-1", "score": None,
+            "commentary": None, **timestamps,
+        })
+        assert connection.execute(
+            select(Paper.decision, Feedback.score)
+            .join(Feedback)
+            .where(Feedback.id == "feedback-1")
+        ).one() == ("accepted", 4)
         transaction.rollback()
 
 
@@ -226,6 +254,7 @@ def test_us09_postgresql_decision_and_audit_are_atomic(schema_engine, monkeypatc
     with Session(engine) as session, session.begin():
         session.add(User(id='us09-chair', firstname='Test', lastname='Chair', email='us09@example.test', **timestamps))
         session.flush()
+        session.add(UserRole(id='us09-chair-role', user_id='us09-chair', role_id='chair'))
         session.add_all([
             Paper(id='us09-paper', user_id='us09-chair', pdf='synthetic.pdf', title='Test', abstract='Test', authors='Test Author', metadata_version='us09-version', **timestamps),
             Conference(id='us09-conference', user_id='us09-chair', title='Test', description='Test', deadline=now, **timestamps),

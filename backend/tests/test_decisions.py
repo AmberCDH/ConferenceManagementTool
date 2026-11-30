@@ -58,7 +58,7 @@ def test_owner_records_private_audited_decision(decision_app, decision):
 
 
 @pytest.mark.parametrize('subject,role,code', [(None, None, 401), ('chair-1', 'author', 403),
-                                              ('chair-1', 'reviewer', 403), ('chair-2', 'chair', 404)])
+                                              ('chair-1', 'reviewer', 403), ('chair-2', 'chair', 403)])
 def test_denied_decisions(decision_app, subject, role, code, caplog):
     client = signed_in_client(decision_app, subject, role) if subject else decision_app.test_client()
     response = save(client)
@@ -76,11 +76,11 @@ def test_invalid_decision(decision_app, value):
     assert save(client, value).status_code == 400
 
 
-@pytest.mark.parametrize('conference,submission', [('conference-2', 'submission'),
-                                                   ('conference-1', 'missing')])
-def test_wrong_submission(decision_app, conference, submission):
+@pytest.mark.parametrize('conference,submission,code', [('conference-2', 'submission', 403),
+                                                        ('conference-1', 'missing', 404)])
+def test_wrong_submission(decision_app, conference, submission, code):
     client = signed_in_client(decision_app, 'chair-1', 'chair')
-    assert save(client, conference=conference, submission=submission).status_code == 404
+    assert save(client, conference=conference, submission=submission).status_code == code
 
 
 def test_withdrawn_and_released_cannot_change(decision_app):

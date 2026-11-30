@@ -107,7 +107,7 @@ def test_deadline_request_body_limit(deadlines_app, size, app_limit, expected_st
 
 
 @pytest.mark.parametrize(("subject", "role", "status"), [
-    (None, None, 401), ("chair-1", "author", 403), ("chair-2", "chair", 404),
+    (None, None, 401), ("chair-1", "author", 403), ("chair-2", "chair", 403),
 ])
 def test_only_owning_chair_can_edit_deadlines(deadlines_app, subject, role, status):
     app = deadlines_app
