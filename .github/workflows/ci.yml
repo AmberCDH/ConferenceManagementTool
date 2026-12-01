@@ -77,11 +77,57 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Test
+        working-directory: frontend
+        run: npm test
+
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: .github/semgrep-requirements.txt
+
+      - name: Install Semgrep
+        run: python -m pip install --disable-pip-version-check -r .github/semgrep-requirements.txt
+
+      - name: Scan and write SARIF
+        run: >-
+          semgrep scan
+          --config p/default
+          --config p/secrets
+          --sarif --output semgrep.sarif
+          --metrics off
+
+      - name: Upload SARIF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: warn
+
+      - name: Fail on error-severity findings
+        run: >-
+          semgrep scan
+          --config p/default
+          --config p/secrets
+          --severity ERROR
+          --error
+          --metrics off
+
   images:
     name: Docker image (${{ matrix.image }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [backend, frontend]
+    needs: [backend, frontend, sast]
     permissions:
       contents: read
       packages: write

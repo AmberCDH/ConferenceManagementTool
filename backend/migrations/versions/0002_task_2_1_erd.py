@@ -17,8 +17,11 @@ ERD_TABLES = ("Feedback", "Conference", "Submission", "Papers", "Users")
 
 
 def require_empty(tables):
-    # Lock before checking so another connection cannot insert rows before the drop.
+    # Hold exclusive locks while checking and replacing tables so concurrent writes cannot
+    # race the drop.
     table_list = ", ".join(f'"{table}"' for table in tables)
+    # Interpolated names come from this module's fixed ERD constants, never request data.
+    # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query
     op.execute(f"LOCK TABLE {table_list} IN ACCESS EXCLUSIVE MODE")
     checks = "\n".join(
         f'''IF EXISTS (SELECT 1 FROM "{table}") THEN
@@ -26,6 +29,7 @@ def require_empty(tables):
         END IF;'''
         for table in tables
     )
+    # nosemgrep: python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query, python.lang.security.audit.formatted-sql-query.formatted-sql-query
     op.execute(f"DO $$ BEGIN\n{checks}\nEND $$")
 
 
@@ -92,4 +96,8 @@ def downgrade():
     require_empty(ERD_TABLES)
     for table in ERD_TABLES:
         op.drop_table(table)
-    op.get_context().script.get_revision(down_revision).module.upgrade()
+    script = op.get_context().script
+    assert script is not None
+    previous = script.get_revision(down_revision)
+    assert previous is not None
+    previous.module.upgrade()
